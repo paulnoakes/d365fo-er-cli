@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/D365FO.Er.Cli/D365FO.Er.Cli.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/D365FO.Er.Cli.Tests/D365FO.Er.Cli.Tests.csproj" />
+  </Folder>
 </Solution>
