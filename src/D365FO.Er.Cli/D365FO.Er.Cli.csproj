@@ -1,0 +1,10 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The command people type: d365fo-er -->
+    <AssemblyName>d365fo-er</AssemblyName>
+    <RootNamespace>D365FO.Er.Cli</RootNamespace>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/D365FO.Er.Cli/D365FO.Er.Cli.csproj" />
+  </Folder>
+</Solution>
