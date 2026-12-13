@@ -195,6 +195,28 @@ public sealed partial class ConfigurationIndex
             ORDER BY CASE WHEN c.version = $v THEN 0 ELSE 1 END, c.version DESC LIMIT 1
             """, ("$id", NormalizeId(solutionId) ?? solutionId), ("$v", version)) as string;
 
+    /// <summary>
+    /// The file that holds a component version (a data model, a format, ...), and the
+    /// version found: the asked version, or else the newest indexed one. Null if none.
+    /// </summary>
+    public (string File, int? Version, string ConfigurationName)? ComponentFile(string componentId, int? version, string kind)
+    {
+        var rows = Query("""
+            SELECT f.path, k.version, c.name FROM components k
+            JOIN files f ON f.id = k.file_id JOIN configurations c ON c.file_id = k.file_id
+            WHERE k.component_id = $id AND k.kind = $kind
+            ORDER BY CASE WHEN k.version = $v THEN 0 ELSE 1 END, k.version DESC, c.version DESC LIMIT 1
+            """,
+            r => (r.GetString(0), r.IsDBNull(1) ? (int?)null : r.GetInt32(1), r.GetString(2)),
+            ("$id", NormalizeId(componentId) ?? componentId), ("$kind", kind), ("$v", version));
+        return rows.Count > 0 ? rows[0] : null;
+    }
+
+    /// <summary>The versions of a configuration in the index (empty if it is not indexed).</summary>
+    public List<int?> ConfigurationVersions(string solutionId) =>
+        Query("SELECT version FROM configurations WHERE solution_id = $id ORDER BY version",
+            r => r.IsDBNull(0) ? (int?)null : r.GetInt32(0), ("$id", NormalizeId(solutionId) ?? solutionId));
+
     /// <summary>A GUID, an exact name, or a unique part of a name → configuration GUIDs.</summary>
     private List<string> ResolveSolutionIds(string query)
     {

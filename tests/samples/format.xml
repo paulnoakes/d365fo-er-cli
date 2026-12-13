@@ -91,7 +91,7 @@
                   <ValueDefinition>
                     <ERModelItemValueDefinition Name="$Total">
                       <ValueSource>
-                        <ERModelExpressionItem ExpressionAsString="SUMIF(model.Lines, Amount, model.Lines.Status = &quot;Open&quot;)" />
+                        <ERModelExpressionItem ExpressionAsString="SUMIF(&quot;Amount&quot;, &quot;Lines&quot;, model.Lines.Status = &quot;Open&quot;)" />
                       </ValueSource>
                     </ERModelItemValueDefinition>
                   </ValueDefinition>

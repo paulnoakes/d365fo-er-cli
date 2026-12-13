@@ -2,7 +2,7 @@
 
 > An AI-ready command-line toolkit for **Electronic Reporting (ER)** in Dynamics 365 Finance & Supply Chain Management.
 
-**Status: early days, built in public.** The CLI can read the summary of one exported ER configuration (`d365fo-er info`), show all of it as a readable tree (`decompile`), and keep an index of your ER exports to find configurations, resolve their parents, data models and bases across files (`index`, `search`, `show`), and search inside them for model fields, format elements, data sources, formulas and functions (`find`). It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
+**Status: early days, built in public.** The CLI can read the summary of one exported ER configuration (`d365fo-er info`), show all of it as a readable tree (`decompile`), check it before import (`validate`), and keep an index of your ER exports to find configurations, resolve their parents, data models and bases across files (`index`, `search`, `show`), and search inside them for model fields, format elements, data sources, formulas and functions (`find`). It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
 
 ## Why
 
@@ -67,6 +67,7 @@ To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-s
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration (the XML file from the ER workspace) and report its name, kind, version, status, parent configuration and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: data model records and fields with label texts, data sources, format elements with their properties and bindings (values, file names, enabled conditions, validation rules), model mapping bindings, import destinations, and the delta of a derived component. |
+| `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration before import: references to other configurations and their versions (in the index), model mapping bindings against the data model, format mapping bindings against the format, data source parents, the data source names that formulas use, and the AOT names (tables, classes, enums, EDTs) in data sources, through `d365fo`. Reports errors, warnings and notes. |
 | `d365fo-er index add <folder>` | Add a folder of ER exports (searched recursively) to the configuration index. `index refresh` reads new and changed files again, `index status` lists the folders and counts, `index remove <folder>` drops a folder. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration: its versions in the index, its parent chain, the configurations derived from it, and its components, with each data model, format and base resolved to the configuration and file that holds it. |
@@ -165,9 +166,10 @@ fails if its command table and `d365fo-er help` disagree, so add each new comman
    configurations from the LCS shared asset library ("GER Configurations - All"). Each
    developer downloads that package from LCS; it is licensed Microsoft content, so it is
    not shipped here.
-6. Decompile, search and validate. **6a, done:** `decompile` shows one configuration as a
-   readable tree (search is `find`, from step 5). **6b, next:** `validate` checks
-   references, versions and bindings, and the AOT names in data sources through `d365fo`.
+6. Decompile, search and validate. **Done:** `decompile` shows one configuration as a
+   readable tree (6a; search is `find`, from step 5). `validate` checks references,
+   versions, bindings and formulas, and the AOT names in data sources through `d365fo`
+   (6b).
 7. Scaffold new and derived configurations.
 8. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
 

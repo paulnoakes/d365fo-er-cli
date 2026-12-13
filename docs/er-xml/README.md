@@ -258,6 +258,43 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
   field under `$PaymentsForCoveringLetter/Creditor/PostalAddress` (33,279 of 214,658 data
   sources). **Confirmed.**
 
+- A `/` in a data source name is written `\/` in a path (`ParentPath="Country\/region
+  entity"`); in a formula the name is quoted whole: `'Country/region entity'.Name`.
+  A quoted name with `/` can also be a path: `'#Common/$ReportCoefficient'`.
+  **Confirmed.**
+- A calculated field's parameters are declared in its handler:
+  `ERModelExpressionItem/Parameters/ERParametersDescriptor/Contents./ERParameterDescriptor
+  Name="_transDate" Type="7"`. The formula uses them by name, unquoted. **Confirmed.**
+- A calculated field can use the data sources next to it (same parent) by their name
+  alone, for example `'$CustInvoiceJourTableId'` under `TableIds`. **Seen in Microsoft's
+  files.**
+- Two data sources can have the same path: 257 times in the package, for example two
+  `format` data sources in one import mapping. ER accepts the file. **Confirmed.**
+
+### What `validate` found in Microsoft's files
+
+`d365fo-er validate` on all 2,698 files (with the whole package indexed):
+
+- 2 files have errors: 12 model mapping bindings name fields that the data model does
+  not have. In one, the model field was renamed from `CompanyInfo` to `Company Info`
+  and the mapping still binds `CompanyInfo/...`.
+- A model mapping names the model version it was made for (`ModelVersion`), but binds
+  fields that were added in later model versions. ER runs a mapping with the newest
+  model version, so `validate` checks paths against that version too.
+- A derived data model file does not always hold the fields that its base got later, so
+  `validate` also uses the base model's fields.
+- About 80 formula names are not data sources. Some are real mistakes, for example
+  `falso` in place of `false`, a quote with no end (`'$Invoices'e'`), and a quoted path
+  (`'TaxReportingCodesLists.$ListR46'`). Others use parameters of a calculated field
+  from a call further up.
+- Of 1,664 distinct AOT names in data sources, 17 are not in our D365FO index when case
+  is ignored and views, data entities and maps count as tables. Most are Brazilian tax
+  credit and debit enums (`TaxCreditStatus_BR` ...) and Italian tables: objects of
+  other releases or country features. Kernel types (`NoYes`, `RecId`, `Common`,
+  `xSession`, `DateFormat` ...) have no AOT file, so `validate` accepts them.
+- 257 duplicate data source paths, 81 formula names and 41 AOT name warnings, in all.
+  A full run with AOT checks took 22 minutes (8 files at a time).
+
 `PathsToCache` lists data source paths to cache (`ERPathToCache Path="..."`), used in
 364 files.
 
