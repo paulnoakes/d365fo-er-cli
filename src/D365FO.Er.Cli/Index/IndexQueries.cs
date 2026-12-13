@@ -212,6 +212,24 @@ public sealed partial class ConfigurationIndex
         return rows.Count > 0 ? rows[0] : null;
     }
 
+    /// <summary>
+    /// A GUID, an exact name or a unique part of a name → the file of that configuration's
+    /// newest indexed version. Throws NOT_FOUND or AMBIGUOUS.
+    /// </summary>
+    public string ResolveFile(string query)
+    {
+        var ids = ResolveSolutionIds(query);
+        if (ids.Count > 1)
+        {
+            var candidates = ids.Select(id => new { id, name = NameOf(id) }).ToList();
+            throw new IndexQueryException("AMBIGUOUS",
+                $"'{query}' matches {ids.Count} configurations. Give the GUID or the exact name.", new { candidates });
+        }
+
+        return FileOf(ids[0], null)
+            ?? throw new IndexQueryException("NOT_FOUND", $"No file of configuration '{query}' is in the index.");
+    }
+
     /// <summary>The versions of a configuration in the index (empty if it is not indexed).</summary>
     public List<int?> ConfigurationVersions(string solutionId) =>
         Query("SELECT version FROM configurations WHERE solution_id = $id ORDER BY version",
