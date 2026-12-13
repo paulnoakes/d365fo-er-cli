@@ -33,6 +33,8 @@ public static class CliApp
             "Find configurations in the index by name, description, ID, kind, country or parent."),
         ("show", "d365fo-er show <id|name> [--version <n>]",
             "Show one configuration from the index: its versions, parent chain, children, and components with their data model and base resolved."),
+        ("find", "d365fo-er find <field|element|datasource|formula|function> [text] [--kind <kind>] [--in <id|name>] [--limit <n>]",
+            "Search inside the newest version of each indexed configuration: model fields, format elements, data sources, formulas, and formula functions with examples."),
         ("doctor", "d365fo-er doctor",
             "Check the setup: this CLI, d365fo-cli (installed, its version, and 'd365fo doctor'), and the configuration index."),
         ("version", "d365fo-er version", "Show the CLI version."),
@@ -59,6 +61,7 @@ public static class CliApp
             "index" => IndexCommand(rest, context),
             "search" => Search(rest, context),
             "show" => Show(rest, context),
+            "find" => Find(rest, context),
             "doctor" => Doctor.Run(CliVersion(), context.ToolRunner, context.Index),
             "version" or "--version" => Version(),
             "help" or "--help" or "-h" => Help(),
@@ -176,6 +179,32 @@ public static class CliApp
 
         return WithIndex("show", context, index => index.Show(
             string.Join(' ', args.Positional), version is null ? null : int.Parse(version)));
+    }
+
+    private static Envelope Find(Arguments args, CliContext context)
+    {
+        var what = args.Positional.Count > 0 ? args.Positional[0].ToLowerInvariant() : null;
+        if (what is null || !ConfigurationIndex.FindTargets.Contains(what))
+        {
+            return Envelope.Failure("find", what is null ? "MISSING_ARGUMENT" : "INVALID_ARGUMENT",
+                $"Say what to find: d365fo-er find <{string.Join('|', ConfigurationIndex.FindTargets)}> [text]");
+        }
+
+        var text = args.Positional.Count > 1 ? string.Join(' ', args.Positional.Skip(1)) : null;
+        if (text is null && what is not "function" && args.Option("in") is null)
+        {
+            return Envelope.Failure("find", "MISSING_ARGUMENT",
+                $"Give the text to find, or --in <configuration>: d365fo-er find {what} <text>");
+        }
+
+        var limit = args.IntOption("limit", 50);
+        if (limit is null)
+        {
+            return Envelope.Failure("find", "INVALID_ARGUMENT", "--limit must be a whole number greater than 0.");
+        }
+
+        return WithIndex("find", context, index =>
+            index.Find(what, text, args.Option("kind"), args.Option("in"), limit.Value));
     }
 
     private static Envelope WithIndex(string command, CliContext context, Func<ConfigurationIndex, object> query)

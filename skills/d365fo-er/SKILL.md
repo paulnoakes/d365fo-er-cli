@@ -92,6 +92,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration from the index: versions, parent chain, children, and components with their data model and base resolved. |
+| `d365fo-er find <field\|element\|datasource\|formula\|function> [text] [--kind <kind>] [--in <id\|name>] [--limit <n>]` | Search inside the newest version of each indexed configuration: model fields, format elements, data sources, formulas, and formula functions with examples. |
 | `d365fo-er doctor` | Check the setup: this CLI, d365fo-cli (installed, its version, and `d365fo doctor`), and the configuration index. |
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show this list of commands. |
@@ -149,14 +150,35 @@ the ER exports in the folders that the user adds, and `show` resolves those refe
   `FOLDER_NOT_IN_INDEX`, `NOT_FOUND`, `AMBIGUOUS` (`data.candidates` lists the matches;
   ask the user or use the GUID), `VERSION_NOT_FOUND`, `INVALID_ARGUMENT`.
 
+
+### Searching inside configurations: `find`
+
+`find` searches the content of the **newest version** of each configuration in the index.
+Use it to find real examples before you plan a new model, mapping or format.
+
+| Target | Searches | `--kind` filters |
+|---|---|---|
+| `field` | Data model fields. `Record/Field` searches both parts. | Field type: `String`, `Real`, `Record list`, `Enum`, `EnumValue`, ... |
+| `element` | Format elements by name. Each result has its `path` from the format root. | `XMLElement`, `XMLAttribute`, `ExcelCell`, `ExcelRange`, `String`, `JSONProperty`, ... |
+| `datasource` | Data sources by path or by what they use (table, class, enum, EDT). | `Table`, `Class`, `Object`, `Enum`, `ModelExpressionItem` (calculated field), `ModelGroupByFunction`, ... |
+| `formula` | The text of bindings and calculated fields. Each result has its `target`. | `Format`, `Model`, `Validation` (bindings), or a data source kind |
+| `function` | Without text: all formula functions, most used first. With a name: the configurations that call it, with the shortest example. | Component kind |
+
+- `--in <id|name>` limits the search to one configuration. Without text, it lists all of
+  that configuration's fields, elements or data sources.
+- Bindings of `Enabled` to a fixed `true` or `false` are not indexed: they are 98% of all
+  bindings and say nothing.
+- A table, class or enum name from `find datasource` is an AOT name: check it with
+  `d365fo` before you use it in a new configuration.
+- `show` gives `content` counts for each component of the newest version, and `null`
+  for older versions, whose content is not indexed.
+
 ## Not yet possible
 
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
 - Decompile a configuration into a readable tree of models, mappings, formats,
   bindings and formulas.
-- Search inside configurations (for example, where a model field is bound, or which
-  formulas use a function). `search` finds configurations only.
 - Validate references, versions and bindings before import.
 - Scaffold new data models, mappings and formats.
 

@@ -56,9 +56,46 @@
                     <ERExpressionRealItemValue ItemPath="model/Lines/Amount" />
                   </Expression>
                 </ERFormatComponentPropertyBinding>
+                <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f1}" ExpressionAsString="CONCATENATE(&quot;PAY_&quot;, DATEFORMAT(SESSIONTODAY(), &quot;yyyyMMdd&quot;))" PropertyName="FileName" />
+                <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f6}" ExpressionAsString="false" PropertyName="Enabled" />
+                <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f4}" ExpressionAsString="NOT(ISEMPTY(model.Lines))" PropertyName="Enabled" />
+                <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f6}" ExpressionAsString="model.'$Total'" />
               </Contents.>
             </ERFormatBinding>
           </Binding>
+          <Datasource>
+            <ERModelDefinition>
+              <Contents.>
+                <ERModelItemDefinition>
+                  <ValueDefinition>
+                    <ERModelItemValueDefinition Name="model">
+                      <ValueSource>
+                        <ERModelDataSourceHandler DataContainerDescriptorName="Payments" ModelGuid="{A1000000-0000-4000-8000-000000000002}" RevisionNumber="5" />
+                      </ValueSource>
+                    </ERModelItemValueDefinition>
+                  </ValueDefinition>
+                </ERModelItemDefinition>
+                <ERModelItemDefinition ParentPath="model">
+                  <ValueDefinition>
+                    <ERModelItemValueDefinition Name="$Total">
+                      <ValueSource>
+                        <ERModelExpressionItem ExpressionAsString="SUMIF(model.Lines, Amount, model.Lines.Status = &quot;Open&quot;)" />
+                      </ValueSource>
+                    </ERModelItemValueDefinition>
+                  </ValueDefinition>
+                </ERModelItemDefinition>
+                <ERModelItemDefinition>
+                  <ValueDefinition>
+                    <ERModelItemValueDefinition Name="Vendors">
+                      <ValueSource>
+                        <ERTableDataSourceHandler Table="VendTable" />
+                      </ValueSource>
+                    </ERModelItemValueDefinition>
+                  </ValueDefinition>
+                </ERModelItemDefinition>
+              </Contents.>
+            </ERModelDefinition>
+          </Datasource>
         </ERFormatMapping>
       </Mapping>
     </ERFormatMappingVersion>

@@ -2,7 +2,7 @@
 
 > An AI-ready command-line toolkit for **Electronic Reporting (ER)** in Dynamics 365 Finance & Supply Chain Management.
 
-**Status: early days, built in public.** The CLI can read the summary of one exported ER configuration (`d365fo-er info`), and keep an index of your ER exports to find configurations and resolve their parents, data models and bases across files (`index`, `search`, `show`). It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
+**Status: early days, built in public.** The CLI can read the summary of one exported ER configuration (`d365fo-er info`), and keep an index of your ER exports to find configurations, resolve their parents, data models and bases across files (`index`, `search`, `show`), and search inside them for model fields, format elements, data sources, formulas and functions (`find`). It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
 
 ## Why
 
@@ -69,6 +69,7 @@ To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-s
 | `d365fo-er index add <folder>` | Add a folder of ER exports (searched recursively) to the configuration index. `index refresh` reads new and changed files again, `index status` lists the folders and counts, `index remove <folder>` drops a folder. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration: its versions in the index, its parent chain, the configurations derived from it, and its components, with each data model, format and base resolved to the configuration and file that holds it. |
+| `d365fo-er find <field\|element\|datasource\|formula\|function> [text] [--kind <kind>] [--in <id\|name>] [--limit <n>]` | Search inside the newest version of each indexed configuration: model fields, format elements (with their path), data sources (by table, class or enum), formulas, and formula functions with the shortest example. |
 | `d365fo-er doctor` | Check the setup: this CLI, d365fo-cli (installed, its version, and `d365fo doctor`), and the configuration index. |
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show the commands. |
@@ -111,7 +112,17 @@ transfer" v61, then "Payment model" v43). In each component, `model`, `format` a
 says if that exact version is in the index (`exact`, `otherVersion` or `missing`).
 The index is a SQLite file in `%LOCALAPPDATA%\d365fo-er-cli`; set `D365FO_ER_INDEX` to
 put it somewhere else. Indexing all 2,698 files of Microsoft's "GER Configurations - All"
-package takes about 10 seconds; a refresh with no changes takes less than a second.
+package takes about 30 seconds and makes an index of about 120 MB; a refresh with no
+changes takes less than a second.
+
+To find examples inside the configurations:
+
+```sh
+d365fo-er find element EndToEndId            # XML elements named EndToEndId, with their paths
+d365fo-er find datasource CustInvoiceJour --kind Table
+d365fo-er find function DATEFORMAT           # configurations that call DATEFORMAT, with an example
+d365fo-er find formula NUMBERFORMAT --in "BACS (UK)"
+```
 
 ## Use with Claude Code
 
@@ -146,9 +157,10 @@ fails if its command table and `d365fo-er help` disagree, so add each new comman
 4. A `doctor` command that checks the CLI's setup, including that `d365fo` is installed
    and its index is healthy (`doctor`). **Done.**
 5. A configuration index: `d365fo-er index add <folder>` catalogues a folder of ER exports.
-   **5a, done:** configurations, versions, parents and components, with `search` and
-   `show` to resolve a format's data model and base across files. **5b, next:** model
-   fields, format elements and formula functions, to find examples. The folder can hold your own exports and, if you want them, Microsoft's
+   **Done:** configurations, versions, parents and components, with `search` and
+   `show` to resolve a format's data model and base across files (5a); model fields,
+   format elements, data sources, formulas and functions of the newest versions, with
+   `find` to look for examples (5b). The folder can hold your own exports and, if you want them, Microsoft's
    configurations from the LCS shared asset library ("GER Configurations - All"). Each
    developer downloads that package from LCS; it is licensed Microsoft content, so it is
    not shipped here.
