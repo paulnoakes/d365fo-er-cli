@@ -1,6 +1,7 @@
 using System.Reflection;
 using D365FO.Er.Cli.Configurations;
 using D365FO.Er.Cli.Index;
+using D365FO.Er.Cli.Scaffolding;
 using D365FO.Er.Cli.Tools;
 using D365FO.Er.Cli.Validation;
 
@@ -32,6 +33,8 @@ public static class CliApp
             "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
         ("validate", "d365fo-er validate <file> [--aot on|off] [--max-issues <n>]",
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
+        ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json] [--status completed|draft] [--out <file|folder>]",
+            "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one."),
         ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
             "Keep the configuration index: a catalogue of the ER exports in the folders you add."),
         ("search", "d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id|name>] [--limit <n>]",
@@ -65,6 +68,7 @@ public static class CliApp
             "info" => Info(rest),
             "decompile" => Decompile(rest, context),
             "validate" => Validate(rest, context),
+            "scaffold" => Scaffold(rest, context),
             "index" => IndexCommand(rest, context),
             "search" => Search(rest, context),
             "show" => Show(rest, context),
@@ -161,6 +165,78 @@ public static class CliApp
         {
             return Envelope.Failure("validate", ex.Code, ex.Message);
         }
+    }
+
+    private static Envelope Scaffold(Arguments args, CliContext context)
+    {
+        var sub = args.Positional.Count > 0 ? args.Positional[0] : "";
+        var command = $"scaffold {sub}".Trim();
+        if (sub is not ("model" or "mapping" or "format" or "derive"))
+        {
+            return Envelope.Failure(command, "MISSING_ARGUMENT",
+                "Say what to scaffold: d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> ...");
+        }
+
+        var name = args.Option("name");
+        var provider = args.Option("provider");
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(provider))
+        {
+            return Envelope.Failure(command, "MISSING_ARGUMENT",
+                "Give --name (the new configuration) and --provider (your active ER configuration provider, so that you can edit it).");
+        }
+
+        var status = (args.Option("status") ?? "completed").ToLowerInvariant();
+        if (status is not ("completed" or "draft"))
+        {
+            return Envelope.Failure(command, "INVALID_ARGUMENT", "--status must be 'completed' or 'draft'.");
+        }
+
+        var options = new ScaffoldOptions(name.Trim(), provider.Trim(), args.Option("provider-url"), args.Option("description"),
+            args.Option("country"), status, args.Option("out"), args.Option("language") ?? "en-us");
+
+        try
+        {
+            object result = sub switch
+            {
+                "model" => Scaffolder.Model(options, args.Option("spec") is { } spec
+                    ? ModelSpec.Load(spec)
+                    : ModelSpec.Empty(ModelSpec.CheckName(args.Option("root") ?? "Root", "--root"))),
+                "mapping" => Scaffolder.Mapping(options, Source(args, "model", context), args.Option("root")),
+                "format" => Scaffolder.Format(options, Source(args, "model", context), args.Option("root"),
+                    (args.Option("type") ?? "xml").ToLowerInvariant(), args.Option("file-name")),
+                _ => Scaffolder.Derive(options, Source(args, "from", context)),
+            };
+            return Envelope.Success(command, result);
+        }
+        catch (ScaffoldException ex)
+        {
+            return Envelope.Failure(command, ex.Code, ex.Message);
+        }
+        catch (IndexQueryException ex)
+        {
+            return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
+        }
+    }
+
+    /// <summary>The file named by --model or --from: a path, or a configuration GUID or name in the index.</summary>
+    private static string Source(Arguments args, string option, CliContext context)
+    {
+        var value = args.Option(option);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            throw new ScaffoldException("MISSING_ARGUMENT", $"Give --{option}: a configuration file, or a configuration GUID or name in the index.");
+        }
+
+        if (File.Exists(value))
+        {
+            return value;
+        }
+
+        using var index = ConfigurationIndex.Open(context.Index, create: false);
+        return index is null
+            ? throw new ScaffoldException("FILE_NOT_FOUND",
+                $"'{value}' is not a file, and there is no configuration index to look it up in.")
+            : index.ResolveFile(value);
     }
 
     private static Envelope IndexCommand(Arguments args, CliContext context)

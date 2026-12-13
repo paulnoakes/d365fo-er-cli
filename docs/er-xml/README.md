@@ -112,6 +112,9 @@ The root `Contents.` holds one `…Version` element for each component:
   `ModelName`, `DataContainerDescriptor="<model root name>"`, and `Direction`
   (absent = to model, `1` = to destination, used for import).
 - `ERFormatMapping`: `Format="{format GUID}"`, `FormatVersion="{format GUID},N"`.
+- `Prerequisites` can list an "Implementations" group with the data model that a model
+  mapping implements (`ERPrerequisiteComponent IsImplementation="1" Type="4"`). Only 264
+  of 802 model mapping files have it, so it is optional. **Confirmed.**
 - `ERTextFormat` `Type` is an optional hint about the output: `…AttributeXML` (608),
   `…Excel` (430), `…Text` (153), `…JSON` (49), `…PDF` (19), `…Word` (1). 556 formats
   have no `Type`. `DataImportSupport="1"` (175) marks a format used to import files.
@@ -119,7 +122,14 @@ The root `Contents.` holds one `…Version` element for each component:
 ## Data models (confirmed)
 
 A model is a set of `ERDataContainerDescriptor` records (one per record type), each with
-`ERDataContainerDescriptorItem` fields. One descriptor per model root has `IsRoot="1"`.
+`ERDataContainerDescriptorItem` fields. A record that mappings and formats can start from
+has `IsRoot="1"`. A descriptor's `ID.` is always its `Name` (3,521 of 3,521 in 120 models).
+
+- A model data source (`ERModelDataSourceHandler DataContainerDescriptorName`) names a
+  root record in 1,487 of 1,652 cases. The other 165 name a record that is not marked as
+  a root but that no other record uses, for example `CustomerCreditTransferInitiation`
+  in Payment model, which the ISO 20022 formats use. So any record can be a starting
+  point. **Confirmed.**
 An enumeration is a descriptor with `IsEnum="1"`. Record, record list and enum fields
 name their type in `TypeDescriptor`.
 
@@ -172,6 +182,18 @@ elements inside it:
   `Alignment`, `AppendCharacter`, `Transformation`, or a fixed `Value`),
   `ERTextFormatDate` (`DateFormat`), `ERTextFormatNumeric`, `ERTextFormatBase64Component`
   and others.
+- `ERTextFormatNumeric Type`: absent for a real number, `2` for an integer, `1` for an
+  int64. `ERTextFormatDate Type="1"` holds a date and time. **Confirmed** from the
+  formulas bound to them: a numeric with no `Type` is bound to real values (1,288
+  times), `Type="2"` to integers (216), `Type="1"` to int64 values (17).
+- A field of a repeating element is bound with the **full path** from the data source,
+  not a path relative to the list: the element bound to `model.Lines` repeats, and an
+  element inside it is bound to `model.Lines.Amount` (`ERExpressionRealItemValue
+  ItemPath="model/Lines/Amount"`). **Confirmed** in several files.
+- A plain path binding is one typed node: `ERExpressionStringItemValue`, `…RealItemValue`,
+  `…IntItemValue`, `…Int64ItemValue`, `…DateItemValue`, `…DateTimeItemValue`,
+  `…BooleanItemValue`, `…EnumItemValue`, `…GuidItemValue`, `…ListItemValue` (a record
+  list) and others, with `ItemPath="model/Lines/Amount"`. **Confirmed.**
 - **Text formats:** `ERTextFormatSequence` with `DelimiterType` (0 none, 1 CR LF, 2 CR,
   3 LF, 4 tab, 5 space) or a literal `Delimiter`. A fixed-width field is a string with
   `MinimalLength` = `MaximalLength`. The file's `Encoding` is set on the file component
@@ -326,7 +348,12 @@ component's inner element has `Base="{base component GUID},N"` (for example
      `ModifiedProperties` are `parm` + property name, comma-separated, in either case;
    - `ERObjectOperationDelete Object="{GUID}" ObjectContainer="{parent GUID}"`.
 
-1,999 component versions carry a delta. The commonest change is a formula
+1,999 component versions carry a delta. 46 derived formats (with their format mappings)
+and 1 derived data model have none: a component derived with no changes yet. **Confirmed.**
+
+- A derived format, format mapping or data model usually takes the name of its own
+  configuration (1,393 of 1,467). A derived model mapping keeps its own name (565 of 565):
+  a configuration can hold one mapping for each model root. **Confirmed.** The commonest change is a formula
 (`parmExpressionAsString` and `parmExpression` together).
 
 A configuration whose `ERSolution` has a `Base` but whose components have none (for
@@ -342,3 +369,5 @@ uses the parent's data model.
    `ConflictResolutionMethod` codes in the engine.
 5. The full list of `ERExpression…` node types and the function each one implements,
    to write formulas.
+6. Does ER import a file with `VersionStatus="0"` (draft)? Microsoft's files are all
+   completed or shared. `scaffold` writes completed by default and draft on request.

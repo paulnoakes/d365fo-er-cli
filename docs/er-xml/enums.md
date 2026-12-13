@@ -8,6 +8,7 @@ and checked against the values used in Microsoft's published configurations.
 | Where in the XML | Engine enum | Values |
 |---|---|---|
 | `ERSolutionVersion/@VersionStatus` | `SolutionVersionStatus` | 0 Draft, 1 Completed, 2 Shared, 3 Discontinued |
+| `ERTextFormatNumeric/@Type` | (from bindings) | absent Real, 1 Int64, 2 Integer |
 | `ERDataContainerDescriptorItem/@Type` | `LFDataItemType` | 0 Void, 1 Boolean, 2 Guid, 3 Int64, 4 Integer, 5 Real, 6 String, 7 Date, 8 Time, 9 Enum, 10 Record, 11 Record list, 13 Container, 14 DateTime |
 | Format elements `@Multiplicity` | `Multiplicity` | 0 Unknown, 1 Exactly one, 10 Zero or one, 20 One or many, 200 Zero or many |
 | `ERTextFormatSequence/@DelimiterType` | `DelimiterType` | 0 None, 1 CR LF, 2 CR, 3 LF, 4 Tab, 5 Space |

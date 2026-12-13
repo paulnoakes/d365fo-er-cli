@@ -91,6 +91,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
+| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one. |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration from the index: versions, parent chain, children, and components with their data model and base resolved. |
@@ -189,6 +190,63 @@ file and reports `issues`, each with `severity`, `code`, `component`, `path` and
 - Error codes of the command: `FILE_NOT_FOUND`, `INVALID_XML`, `NOT_ER_CONFIGURATION`,
   `MISSING_ARGUMENT`, `INVALID_ARGUMENT`.
 
+### Creating a configuration with `scaffold`
+
+`scaffold` writes a **new** configuration file (version 1) for the user to import with
+**Exchange > Load from XML file** in the ER configurations page. It never changes an
+existing file. Every subcommand needs `--name` and `--provider`. Ask the user for the
+name of their **active ER configuration provider**: they can edit only configurations of
+that provider. Options for all subcommands: `--provider-url`, `--description`,
+`--country <codes>`, `--status completed|draft` (default `completed`), `--out <file|folder>`
+(default: the current folder, file name `<name> <GUID>,1.xml`; an existing file is
+never overwritten), `--language` (of labels, default `en-us`).
+
+| Subcommand | What it writes |
+|---|---|
+| `model [--spec <file.json>] [--root <name>]` | A data model. Without `--spec`, one empty root record (`--root`, default `Root`). |
+| `mapping --model <m> [--root <record>]` | A model mapping (to model) for the data model, with no data sources and no bindings. |
+| `format --model <m> [--root <record>] [--type xml\|text\|json] [--file-name <name>]` | A format and its format mapping, with the data model as the `model` data source. |
+| `derive --from <c>` | A configuration under `<c>`, with each of its components derived (`Base`), all content kept, and no changes yet. |
+
+- `--model` and `--from` take a file, or a configuration GUID or name in the index
+  (its newest indexed version).
+- `--root` names the model record to use. It is needed when the model has more than one
+  root record (`ROOT_REQUIRED` lists them). Any record of the model is accepted: some of
+  Microsoft's formats use records that are not marked as roots.
+- **A model spec** is JSON:
+
+  ```json
+  { "records": [
+      { "name": "Invoice", "root": true, "fields": [
+        { "name": "Number", "type": "string", "label": "Invoice number" },
+        { "name": "Lines", "type": "list", "of": "Line" },
+        { "name": "Status", "type": "enum", "of": "InvoiceStatus" } ] },
+      { "name": "Line", "fields": [ { "name": "Amount", "type": "real" } ] } ],
+    "enums": [ { "name": "InvoiceStatus", "values": [ "Open", "Closed" ] } ] }
+  ```
+
+  Types: `string`, `integer`, `int64`, `real`, `boolean`, `date`, `datetime`, `time`,
+  `guid`, `container`, `enum`, `record`, `list` (a record list). `enum`, `record` and
+  `list` need `of`. A `label` becomes an ER label in `--language`. Names cannot hold
+  `/ \ . ' "`.
+- **An XML format** gets one XML element for each field of the root record, nested for
+  record fields, repeating (`Zero or many`) for list fields. String, number and date
+  fields get a value element bound to the field (`model.Lines.Amount`). Boolean, enum,
+  GUID, time and container fields get an element **without** a binding: they are listed
+  in `details.unbound`, for the user to bind in the ER format designer. A record field
+  inside a record of the same type is left out (`details.skipped`). A `text` or `json`
+  format gets an empty file element.
+- `derive` gives the new components new GUIDs and keeps the GUIDs of format elements,
+  so the bindings still apply. Formats, format mappings and data models take the new
+  name; model mappings keep theirs. The parent's delta is not copied.
+- Run `validate` on the new file, then tell the user to import it. Do not edit the new
+  file: further changes are made in the ER designer.
+- Import with status `completed` is what Microsoft's files use. Whether ER imports a
+  `draft` version is not proven yet.
+- Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
+  `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
+  `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`.
+
 ### The configuration index: `index`, `search` and `show`
 
 `info` reads one file. A file holds only its own components, so to see a format's data
@@ -242,7 +300,10 @@ Use it to find real examples before you plan a new model, mapping or format.
 
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
-- Scaffold new data models, mappings and formats.
+- Change an existing configuration: add or remove fields, elements, data sources or
+  bindings, or write formulas other than a plain path.
+- Data sources in a new model mapping, and import (to destination) mappings.
+- Elements of new text, JSON, Excel, Word and PDF formats.
 
-Until those commands exist, tell the user that ER configurations must be built and
-changed in the ER designer, and offer to help plan the design instead.
+For these, tell the user that the change must be made in the ER designer, and offer to
+help plan it: which records, fields, elements, data sources and formulas it needs.
