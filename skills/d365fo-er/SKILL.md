@@ -89,7 +89,10 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | Command | What it does |
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
-| `d365fo-er doctor` | Check the setup: this CLI, and d365fo-cli (installed, its version, and `d365fo doctor`). |
+| `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
+| `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
+| `d365fo-er show <id\|name> [--version <n>]` | Show one configuration from the index: versions, parent chain, children, and components with their data model and base resolved. |
+| `d365fo-er doctor` | Check the setup: this CLI, d365fo-cli (installed, its version, and `d365fo doctor`), and the configuration index. |
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show this list of commands. |
 <!-- commands:end -->
@@ -120,13 +123,40 @@ Facts to remember when you explain the output:
 - Error codes: `MISSING_ARGUMENT`, `FILE_NOT_FOUND`, `INVALID_XML`,
   `NOT_ER_CONFIGURATION`.
 
+### The configuration index: `index`, `search` and `show`
+
+`info` reads one file. A file holds only its own components, so to see a format's data
+model or the base of a derived format, you need other files. The index catalogues all
+the ER exports in the folders that the user adds, and `show` resolves those references.
+
+- `d365fo-er index status` says if there is an index and which folders it holds. If
+  there is none, ask the user which folder holds their ER exports, then run
+  `d365fo-er index add <folder>`. Do not guess a folder.
+- After the user exports or changes configurations, run `d365fo-er index refresh`. It
+  reads only new and changed files.
+- `d365fo-er search <text>` finds configurations (newest version of each). Filter with
+  `--kind DataModel|ModelMapping|Format`, `--country GB`, `--parent <id|name>`.
+- `d365fo-er show <id|name>` gives `versions`, `parentChain`, `children` and
+  `components`. In a component, `model`, `format` and `derivedFrom` are resolved to the
+  configuration and file that hold them. `found` is `exact`, `otherVersion` (the index
+  has other versions only: `versionsInIndex` lists them) or `missing` (not in the index).
+  Say so when a reference is not `exact`.
+- Microsoft's own configurations are in the "GER Configurations - All" package in the LCS
+  shared asset library. If the user has downloaded and unzipped it, they can add that
+  folder too. It is licensed Microsoft content: never commit it or copy it into a
+  repository.
+- Error codes: `INDEX_NOT_FOUND` (run `index add` first), `FOLDER_NOT_FOUND`,
+  `FOLDER_NOT_IN_INDEX`, `NOT_FOUND`, `AMBIGUOUS` (`data.candidates` lists the matches;
+  ask the user or use the GUID), `VERSION_NOT_FOUND`, `INVALID_ARGUMENT`.
+
 ## Not yet possible
 
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
 - Decompile a configuration into a readable tree of models, mappings, formats,
   bindings and formulas.
-- Search (for example, where a field is bound, or which formulas use a data source).
+- Search inside configurations (for example, where a model field is bound, or which
+  formulas use a function). `search` finds configurations only.
 - Validate references, versions and bindings before import.
 - Scaffold new data models, mappings and formats.
 

@@ -36,8 +36,20 @@ public class DoctorCommandTests
     private static FakeTools Healthy(string doctorJson = DoctorOk) =>
         new(D365FoPath, cmd => cmd == "version" ? Out(VersionOk) : Out(doctorJson));
 
-    private static JsonElement Doctor(IToolRunner tools) =>
-        JsonDocument.Parse(CliApp.Run(["doctor"], tools).ToJson()).RootElement;
+    // An index path that does not exist, so the tests do not see the machine's index.
+    private static string NoIndex => Path.Combine(Path.GetTempPath(), "d365fo-er-tests", Guid.NewGuid().ToString("N"), "index.sqlite");
+
+    private static JsonElement Doctor(IToolRunner tools, string? indexPath = null) =>
+        JsonDocument.Parse(CliApp.Run(["doctor"], new CliContext(tools, indexPath ?? NoIndex)).ToJson()).RootElement;
+
+    /// <summary>Makes an index of the samples, so the index check passes.</summary>
+    private static string SampleIndex()
+    {
+        var path = NoIndex;
+        var result = CliApp.Run(["index", "add", Path.Combine(AppContext.BaseDirectory, "samples")], new CliContext(IndexPath: path));
+        Assert.True(result.Ok);
+        return path;
+    }
 
     private static JsonElement Check(JsonElement json, string name) =>
         json.GetProperty("data").GetProperty("checks").EnumerateArray()
@@ -47,7 +59,7 @@ public class DoctorCommandTests
     public void All_checks_pass_when_d365fo_is_installed_and_healthy()
     {
         var tools = Healthy();
-        var json = Doctor(tools);
+        var json = Doctor(tools, SampleIndex());
 
         Assert.True(json.GetProperty("ok").GetBoolean());
         Assert.True(json.GetProperty("data").GetProperty("healthy").GetBoolean());
@@ -56,6 +68,25 @@ public class DoctorCommandTests
         Assert.Equal("0.5.0", Check(json, "d365fo.version").GetProperty("detail").GetString());
         Assert.Equal("ok", Check(json, "d365fo.doctor").GetProperty("severity").GetString());
         Assert.Equal(["version --output json", "doctor --output json"], tools.Calls);
+    }
+
+    [Fact]
+    public void Missing_index_is_a_warning_not_an_error()
+    {
+        var json = Doctor(Healthy());
+
+        Assert.True(json.GetProperty("ok").GetBoolean());
+        Assert.True(json.GetProperty("data").GetProperty("hasWarnings").GetBoolean());
+        var index = Check(json, "index");
+        Assert.Equal("warning", index.GetProperty("severity").GetString());
+        Assert.Contains("index add", index.GetProperty("fix").GetString());
+    }
+
+    [Fact]
+    public void Index_check_reports_the_configurations_in_the_index()
+    {
+        var detail = Check(Doctor(Healthy(), SampleIndex()), "index").GetProperty("detail").GetString();
+        Assert.StartsWith("5 configurations from 1 folders", detail);
     }
 
     [Fact]

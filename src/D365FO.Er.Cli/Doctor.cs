@@ -1,4 +1,5 @@
 using System.Text.Json;
+using D365FO.Er.Cli.Index;
 using D365FO.Er.Cli.Tools;
 
 namespace D365FO.Er.Cli;
@@ -20,7 +21,7 @@ public static class Doctor
     private const string InstallD365Fo =
         "Install d365fo-cli and build its index: see https://github.com/dynamics365ninja/d365fo-cli. Then run 'd365fo doctor'.";
 
-    public static Envelope Run(string cliVersion, IToolRunner tools)
+    public static Envelope Run(string cliVersion, IToolRunner tools, string indexPath)
     {
         var checks = new List<DoctorCheck>
         {
@@ -41,6 +42,8 @@ public static class Doctor
             checks.AddRange(D365FoDoctorChecks(tools, path));
         }
 
+        checks.Add(IndexCheck(indexPath));
+
         var healthy = checks.All(c => c.Severity != "error");
         var data = new
         {
@@ -57,6 +60,44 @@ public static class Doctor
         var failed = string.Join(", ", checks.Where(c => c.Severity == "error").Select(c => c.Name));
         return new Envelope(false, "doctor", data,
             new EnvelopeError("SETUP_INCOMPLETE", $"The setup is not complete. Failed checks: {failed}. See data.checks for how to fix them."));
+    }
+
+    /// <summary>
+    /// The configuration index is optional ('info' works without it), so a missing index
+    /// or a missing folder is a warning. An index that cannot be opened is an error.
+    /// </summary>
+    private static DoctorCheck IndexCheck(string indexPath)
+    {
+        const string add = "Run 'd365fo-er index add <folder>' for each folder of ER exports.";
+        try
+        {
+            using var index = ConfigurationIndex.Open(indexPath, create: false);
+            if (index is null)
+            {
+                return new DoctorCheck("index", true, "warning",
+                    $"There is no configuration index at '{indexPath}'. 'search' and 'show' need one.", add);
+            }
+
+            var folders = index.Folders();
+            var missing = folders.Where(f => !Directory.Exists(f.Path)).Select(f => f.Path).ToList();
+            var count = Convert.ToInt32(index.Scalar("SELECT count(DISTINCT solution_id) FROM configurations"));
+            var detail = $"{count} configurations from {folders.Count} folders in '{indexPath}'.";
+
+            if (folders.Count == 0)
+            {
+                return new DoctorCheck("index", true, "warning", $"The index at '{indexPath}' has no folders.", add);
+            }
+
+            return missing.Count > 0
+                ? new DoctorCheck("index", true, "warning", $"{detail} Folders that do not exist: {string.Join(", ", missing)}.",
+                    "Run 'd365fo-er index remove <folder>' for a folder that has moved, then 'index add' its new place.")
+                : new DoctorCheck("index", true, "ok", detail);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException or UnauthorizedAccessException)
+        {
+            return new DoctorCheck("index", false, "error", $"The index at '{indexPath}' cannot be opened: {ex.Message}",
+                "Delete the index file, then run 'd365fo-er index add <folder>' again.");
+        }
     }
 
     private static DoctorCheck VersionCheck(IToolRunner tools, string path)
