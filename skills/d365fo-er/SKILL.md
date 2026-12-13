@@ -1,0 +1,100 @@
+---
+name: d365fo-er
+description: "Electronic Reporting (ER) configuration skill for Dynamics 365 Finance & Supply Chain Management, powered by the d365fo-er CLI. Use whenever the user works with ER configurations as files: exported ER XML, data models, model mappings, formats, format mappings, bindings, ER formulas, or configuration versions and dependencies — reading, reviewing, searching, validating or creating them. Not for X++ code or AOT objects (use the d365fo-cli skill for those, including X++ that runs an ER format)."
+---
+
+# Electronic Reporting (ER) configurations — `d365fo-er` CLI
+
+This skill tells Claude how to work with **ER configurations** (the XML that the ER
+designer in D365 F&SCM exports and imports) through the `d365fo-er` command-line tool.
+
+> **Scope.** This skill covers ER *configuration files*: data models, model mappings,
+> formats and their formulas. `d365fo-er` is the sister tool of `d365fo` (d365fo-cli)
+> and depends on it. For X++, AOT objects, or X++ code that calls an ER format, use the
+> **d365fo-cli** skill. A task can need both: for example, a new table field (d365fo-cli)
+> that a model mapping then binds (this skill).
+
+## Mandatory first steps
+
+Run both CLIs through the shell tool (Bash, or PowerShell on Windows):
+
+```sh
+d365fo-er version
+d365fo doctor --output json
+```
+
+- If both return `"ok": true`, continue.
+- If `d365fo-er` is not found, **stop** and ask the user to install it:
+  `dotnet tool install --global d365fo-er-cli`
+  (until the package is on NuGet, see "Install from source" in the d365fo-er-cli README).
+  Do not fall back to reading or writing ER XML by hand.
+- If `d365fo` is not found or its index is unhealthy, say so. You can still read ER
+  files, but you cannot check AOT names, so say that any table, class or enum name you
+  report is unchecked.
+
+Then run `d365fo-er help` to get the commands that this installed version has. The
+installed version can be older or newer than this skill: **`help` is the truth.**
+
+## How to read the output
+
+Every command prints one JSON envelope and sets the exit code:
+
+```json
+{ "ok": true,  "command": "version", "data": { "...": "..." } }
+{ "ok": false, "command": "frobnicate", "error": { "code": "UNKNOWN_COMMAND", "message": "..." } }
+```
+
+- Exit code `0` means `ok: true`; exit code `1` means `ok: false`.
+- Read `data` on success. On failure, act on `error.code` (stable, for logic) and show
+  `error.message` (for people) to the user. Do not guess past an error.
+- Do not parse anything outside the envelope.
+
+## Rules
+
+1. **Never hand-edit ER XML.** Do not write or change an exported configuration with
+   Edit/Write, `sed`, PowerShell `Set-Content`, or a script. ER XML is full of GUIDs,
+   version references and cross-references that break silently, and a broken file can
+   fail on import or, worse, import and produce wrong output. Use a `d365fo-er` command.
+   If no command can do the change, say what change is needed and in which file, and
+   let the user make it in the ER designer.
+2. **Never invent GUIDs, version numbers or configuration names.** Take them from CLI
+   output or from the user.
+3. **Check AOT names with `d365fo`.** ER data sources name AOT objects: tables and
+   their relations (`Table`, `<Relations` paths), classes (`ClassName`), enums
+   (`EnumName`) and extended data types (`ExtendedDataTypeName`). Look them up with
+   `d365fo search` / `d365fo get` before you use or report them; never guess a table,
+   field, relation or enum name.
+4. **Keep customer data out of git and out of issues.** Real ER exports can contain
+   customer data and licensed Microsoft content. Keep local samples in `local-samples/`
+   (git ignores it). Only shareable, anonymised samples go in `tests/samples/`.
+5. **Say what the CLI cannot do yet.** If the user asks for something that no command
+   in `help` does, say so plainly, and suggest that a command for it is added to the
+   CLI. Do not work around it with raw XML.
+6. **Import is the user's step.** Claude prepares and checks files; the user imports them
+   into an environment through the ER workspace.
+
+## Commands
+
+The table lists the commands in this version of the CLI. A test in the d365fo-er-cli
+repository fails if this table and `d365fo-er help` disagree, so keep them in step.
+
+<!-- commands:start -->
+| Command | What it does |
+|---|---|
+| `d365fo-er version` | Show the CLI version. |
+| `d365fo-er help` | Show this list of commands. |
+<!-- commands:end -->
+
+## Not yet possible
+
+The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
+
+- Read one exported ER configuration and report its name, type and version.
+- Decompile a configuration into a readable tree of models, mappings, formats,
+  bindings and formulas.
+- Search (for example, where a field is bound, or which formulas use a data source).
+- Validate references, versions and bindings before import.
+- Scaffold new data models, mappings and formats.
+
+Until those commands exist, tell the user that ER configurations must be built and
+changed in the ER designer, and offer to help plan the design instead.

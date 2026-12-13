@@ -1,0 +1,17 @@
+{
+  "name": "d365fo-er-cli",
+  "owner": {
+    "name": "Paul Noakes",
+    "url": "https://github.com/paulnoakes"
+  },
+  "metadata": {
+    "description": "Claude Code plugin for the d365fo-er CLI (Electronic Reporting in Dynamics 365 F&SCM)."
+  },
+  "plugins": [
+    {
+      "name": "d365fo-er",
+      "source": "./",
+      "description": "Electronic Reporting (ER) skills for Dynamics 365 Finance & Supply Chain Management, powered by the d365fo-er CLI."
+    }
+  ]
+}
