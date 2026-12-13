@@ -76,6 +76,12 @@ Pages:
 one per label and language. Formulas use them as `@"GER_LABEL:LabelId"`, stored as an
 `ERExpressionStringLabel` node.
 
+- A derived configuration uses the labels of its parents: a derived data model has the
+  fields of its base, and their labels are in the base's file, not in its own. 18,027
+  field labels in the package can only be resolved from a parent file. **Confirmed.**
+- 229 field labels in 11 base models are in no file of the package (for example
+  `NoteType` in "Invoice model"). **Confirmed.**
+
 ### Naming conventions in the serialiser (confirmed)
 
 - An attribute ending in `.` is an identity: `ID.` is an object's own GUID.
@@ -156,6 +162,9 @@ elements inside it:
   (UK) makes a text payment file and an Excel control report in one ZIP.
 - 91 formats (mostly import formats) have no file component: their XML, JSON or text
   elements sit directly under `Root`. **Confirmed.**
+- Almost every element under `Root` is an `ERTextFormat…` element. The one other kind is
+  `ERExcelPictureComponent` (an image, for example a QR code, in an Excel or Word
+  template; 16 elements in 8 files). **Confirmed** by a scan of the whole package.
 - Every element has its own `ID.` GUID. Bindings point at elements by this GUID.
 - `Multiplicity` on elements: 1 exactly one, 10 zero or one, 20 one or many, 200 zero or
   many. **Confirmed** from the engine.
@@ -203,6 +212,14 @@ elements inside it:
 
   A tool that writes a formula must write both, and they must agree. A reader can use
   either. The package uses 228 node types and 104 function names.
+- **Validation rules are in the formula tree only.** A binding with
+  `PropertyName="Validation"` has `ExpressionAsString="Mapping validations"`, which is
+  only a caption. The rules are under `<Expression>`:
+  `ERExpressionValidationConditions/Contents./ERExpressionValidationCondition`, each with
+  a `ConditionHost` and a `MessageHost` that hold the condition and the message formulas
+  (`ExpressionAsString`). **Confirmed.**
+- 98% of format bindings set `Enabled` to a fixed `false` (3.5 million of 3.6 million
+  `Enabled` bindings). **Confirmed.**
 - `SyntaxVersion="1"` is on most bindings (3.7 million of 3.8 million).
 - Paths in the tree use `/`; in the formula text they use `.`. Names that start with `$`
   (calculated fields) or `<` (relations) are quoted in the text:
@@ -235,6 +252,11 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
 | `ERObjectDataSourceHandler` | 276 | An X++ object (`ClassName`) |
 | `ERListJoinDatasource` | 257 | Join of lists (inner 0 / outer 1) |
 | `ERImportFormatDatasource` / `ERExportFormatDatasource` | 169 / 111 | A format as a data source (`FormatGUID`) |
+
+- The list is not in tree order: a child can come before its parent. **Confirmed.**
+- `ParentPath` can name a field of another data source, not a data source: a calculated
+  field under `$PaymentsForCoveringLetter/Creditor/PostalAddress` (33,279 of 214,658 data
+  sources). **Confirmed.**
 
 `PathsToCache` lists data source paths to cache (`ERPathToCache Path="..."`), used in
 364 files.

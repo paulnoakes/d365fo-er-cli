@@ -63,7 +63,8 @@ public sealed class FindCommandTests : IDisposable
         var fields = ContentReader.Read(Path.Combine(Samples, "data-model.xml")).Single().Fields;
 
         Assert.Equal(
-            ["Payments/Lines: Record list Line", "Payments/FileName: String ", "Line/Amount: Real ", "Line/Status: Enum LineStatus"],
+            ["Payments/Lines: Record list Line", "Payments/FileName: String ", "Line/Amount: Real ", "Line/Status: Enum LineStatus",
+             "LineStatus/Open: EnumValue ", "LineStatus/Closed: EnumValue "],
             fields.Select(f => $"{f.Record}/{f.Name}: {f.Type} {f.TypeDescriptor}"));
         Assert.True(fields[0].RecordIsRoot);
         Assert.False(fields[2].RecordIsRoot);
@@ -76,17 +77,18 @@ public sealed class FindCommandTests : IDisposable
         var format = content[0];
         var mapping = content[1];
 
-        Assert.Equal(["Zip", "Zip/Payments", "Zip/Payments/Lines", "Zip/Payments/Lines/Amount", "Zip/Letter", "Zip/Letter/Total"],
+        Assert.Equal(["Zip", "Zip/Payments", "Zip/Payments/Lines", "Zip/Payments/Lines/Amount", "Zip/Letter", "Zip/Letter/Total", "Zip/Letter/Logo"],
             format.Elements.Select(e => e.Path));
-        Assert.Equal("ExcelCell", format.Elements[^1].Kind);
+        Assert.Equal("ExcelCell", format.Elements[^2].Kind);
+        Assert.Equal("ExcelPictureComponent", format.Elements[^1].Kind);
         Assert.Equal(4, format.Elements[^1].Parent);
 
         // The Enabled = false binding is left out.
         Assert.Equal(
-            ["Zip/Payments/Lines/Amount|", "Zip/Payments|FileName", "Zip/Letter|Enabled", "Zip/Letter/Total|"],
+            ["Zip/Payments/Lines/Amount|", "Zip/Payments|FileName", "Zip/Letter|Enabled", "Zip/Letter/Total|", "Zip/Payments/Lines/Amount|Validation"],
             mapping.Bindings.Select(b => $"{b.Target}|{b.Property}"));
 
-        Assert.Equal(["model|Model|Payments", "model/$Total|ModelExpressionItem|", "Vendors|Table|VendTable"],
+        Assert.Equal(["model/$Total|ModelExpressionItem|", "model|Model|Payments", "Vendors|Table|VendTable"],
             mapping.DataSources.Select(d => $"{d.Path}|{d.Kind}|{d.Target}"));
     }
 
@@ -173,7 +175,7 @@ public sealed class FindCommandTests : IDisposable
         var mapping = Ok("show", "Sample payment file").GetProperty("components").EnumerateArray()
             .Single(c => c.GetProperty("kind").GetString() == "FormatMapping").GetProperty("content");
 
-        Assert.Equal(4, mapping.GetProperty("bindings").GetInt32());
+        Assert.Equal(5, mapping.GetProperty("bindings").GetInt32());
         Assert.Equal(3, mapping.GetProperty("dataSources").GetInt32());
     }
 

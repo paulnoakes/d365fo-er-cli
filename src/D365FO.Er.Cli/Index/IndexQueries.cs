@@ -187,6 +187,14 @@ public sealed partial class ConfigurationIndex
         };
     }
 
+    /// <summary>The file of a configuration version; of its newest version if that one is not indexed.</summary>
+    public string? FileOf(string solutionId, int? version) =>
+        Scalar("""
+            SELECT f.path FROM configurations c JOIN files f ON f.id = c.file_id
+            WHERE c.solution_id = $id
+            ORDER BY CASE WHEN c.version = $v THEN 0 ELSE 1 END, c.version DESC LIMIT 1
+            """, ("$id", NormalizeId(solutionId) ?? solutionId), ("$v", version)) as string;
+
     /// <summary>A GUID, an exact name, or a unique part of a name → configuration GUIDs.</summary>
     private List<string> ResolveSolutionIds(string query)
     {

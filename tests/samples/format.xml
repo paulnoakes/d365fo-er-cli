@@ -23,7 +23,7 @@
                   <Contents.>
                     <ERTextFormatSequence ID.="{b2000000-0000-4000-8000-0000000000f2}" DelimiterType="1" Name="Lines">
                       <Contents.>
-                        <ERTextFormatString ID.="{b2000000-0000-4000-8000-0000000000f3}" MaximalLength="11" MinimalLength="11" Name="Amount" />
+                        <ERTextFormatString ID.="{b2000000-0000-4000-8000-0000000000f3}" Label="@GER_LABEL:LineAmount" MaximalLength="11" MinimalLength="11" Name="Amount" />
                       </Contents.>
                     </ERTextFormatSequence>
                   </Contents.>
@@ -34,6 +34,7 @@
                   </Attachment>
                   <Contents.>
                     <ERTextFormatExcelCell ID.="{b2000000-0000-4000-8000-0000000000f6}" ExcelRange="Total" />
+                    <ERExcelPictureComponent ID.="{b2000000-0000-4000-8000-0000000000f7}" Height="200" Name="Logo" Width="200" />
                   </Contents.>
                   <ERTextFormatExcelTemplate Filename="Letter.docx">
                     <Contents.>UEsDBA==</Contents.>
@@ -60,26 +61,46 @@
                 <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f6}" ExpressionAsString="false" PropertyName="Enabled" />
                 <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f4}" ExpressionAsString="NOT(ISEMPTY(model.Lines))" PropertyName="Enabled" />
                 <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f6}" ExpressionAsString="model.'$Total'" />
+                <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f3}" ExpressionAsString="Mapping validations" PropertyName="Validation">
+                  <Expression>
+                    <ERExpressionValidationConditions>
+                      <Contents.>
+                        <ERExpressionValidationCondition ID.="{b2000000-0000-4000-8000-0000000000e1}">
+                          <ConditionHost>
+                            <ERExpressionBooleanHost ExpressionAsString="model.Lines.Amount &gt; 0">
+                              <Expression>
+                                <ERExpressionBooleanGreater />
+                              </Expression>
+                            </ERExpressionBooleanHost>
+                          </ConditionHost>
+                          <MessageHost>
+                            <ERExpressionStringHost ExpressionAsString="&quot;The amount must be more than 0&quot;" />
+                          </MessageHost>
+                        </ERExpressionValidationCondition>
+                      </Contents.>
+                    </ERExpressionValidationConditions>
+                  </Expression>
+                </ERFormatComponentPropertyBinding>
               </Contents.>
             </ERFormatBinding>
           </Binding>
           <Datasource>
             <ERModelDefinition>
               <Contents.>
-                <ERModelItemDefinition>
-                  <ValueDefinition>
-                    <ERModelItemValueDefinition Name="model">
-                      <ValueSource>
-                        <ERModelDataSourceHandler DataContainerDescriptorName="Payments" ModelGuid="{A1000000-0000-4000-8000-000000000002}" RevisionNumber="5" />
-                      </ValueSource>
-                    </ERModelItemValueDefinition>
-                  </ValueDefinition>
-                </ERModelItemDefinition>
                 <ERModelItemDefinition ParentPath="model">
                   <ValueDefinition>
                     <ERModelItemValueDefinition Name="$Total">
                       <ValueSource>
                         <ERModelExpressionItem ExpressionAsString="SUMIF(model.Lines, Amount, model.Lines.Status = &quot;Open&quot;)" />
+                      </ValueSource>
+                    </ERModelItemValueDefinition>
+                  </ValueDefinition>
+                </ERModelItemDefinition>
+                <ERModelItemDefinition>
+                  <ValueDefinition>
+                    <ERModelItemValueDefinition Name="model">
+                      <ValueSource>
+                        <ERModelDataSourceHandler DataContainerDescriptorName="Payments" ModelGuid="{A1000000-0000-4000-8000-000000000002}" RevisionNumber="5" />
                       </ValueSource>
                     </ERModelItemValueDefinition>
                   </ValueDefinition>

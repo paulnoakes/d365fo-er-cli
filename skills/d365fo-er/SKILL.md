@@ -89,6 +89,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | Command | What it does |
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
+| `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration from the index: versions, parent chain, children, and components with their data model and base resolved. |
@@ -123,6 +124,35 @@ Facts to remember when you explain the output:
   file.
 - Error codes: `MISSING_ARGUMENT`, `FILE_NOT_FOUND`, `INVALID_XML`,
   `NOT_ER_CONFIGURATION`.
+
+### Reading a whole configuration with `decompile`
+
+`decompile` shows everything in one file as a tree. Use it to explain, review or copy
+a configuration.
+
+- **Data model:** `records`, each with `fields` (name, type, typeDescriptor, label) or,
+  for an enumeration, `values`.
+- **Model mapping:** `model`, `root`, `direction`, `dataSources` (a tree), `bindings`
+  (model path and formula), `validations` and, for import, `destinations` (tables).
+- **Format:** `elements` (a tree). Each element has its `kind`, `properties`, the
+  `binding` that gives its value and other `bindings` (FileName, Enabled, Validation
+  rules with condition and message). The format mapping's bindings are put on the
+  elements, so the format mapping shows only its `dataSources`.
+- **Derived component:** `delta` lists the Insert, Modify and Delete operations, with
+  element paths where they can be found.
+- Labels (`@GER_LABEL:Id`) are shown as text in `--language` (default `en-us`). The
+  top-level `labels` map gives the text for a formula that uses a label
+  (`@"GER_LABEL:Id"`). A derived configuration uses labels of its parents: with an index,
+  `labelsFrom` says which parent files gave them. Without an index, they stay as
+  `@GER_LABEL:Id`. A few Microsoft exports name labels that are in no file.
+- Large formats can have 50,000 elements. The output stops after `--max-nodes` (default
+  2,000) and `limits` says how many were left out. Look at the top first with
+  `--depth 3`, then show one part with `--path Root/Child/Element`, or one component
+  with `--component Format`.
+- A data source with `under` sits below a field of another data source, for example a
+  calculated field under `'$Payments'/Creditor/PostalAddress`.
+- Error codes: `FILE_NOT_FOUND`, `INVALID_XML`, `NOT_ER_CONFIGURATION`, `PATH_NOT_FOUND`,
+  `COMPONENT_NOT_FOUND`, `INVALID_ARGUMENT`.
 
 ### The configuration index: `index`, `search` and `show`
 
@@ -177,8 +207,6 @@ Use it to find real examples before you plan a new model, mapping or format.
 
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
-- Decompile a configuration into a readable tree of models, mappings, formats,
-  bindings and formulas.
 - Validate references, versions and bindings before import.
 - Scaffold new data models, mappings and formats.
 
