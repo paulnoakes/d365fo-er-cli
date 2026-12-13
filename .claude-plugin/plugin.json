@@ -1,0 +1,13 @@
+{
+  "name": "d365fo-er",
+  "version": "0.1.0",
+  "description": "Electronic Reporting (ER) skills for Dynamics 365 Finance & Supply Chain Management, powered by the d365fo-er CLI.",
+  "author": {
+    "name": "Paul Noakes",
+    "url": "https://github.com/paulnoakes"
+  },
+  "homepage": "https://github.com/paulnoakes/d365fo-er-cli",
+  "repository": "https://github.com/paulnoakes/d365fo-er-cli",
+  "license": "MIT",
+  "keywords": ["d365fo", "dynamics-365", "electronic-reporting", "er", "finance-and-operations"]
+}

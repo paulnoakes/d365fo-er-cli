@@ -7,4 +7,18 @@
     <RootNamespace>D365FO.Er.Cli</RootNamespace>
   </PropertyGroup>
 
+  <!-- Packaged as a .NET tool: dotnet tool install -g d365fo-er-cli -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>d365fo-er</ToolCommandName>
+    <PackageId>d365fo-er-cli</PackageId>
+    <Description>Command-line toolkit for Electronic Reporting (ER) configurations in Dynamics 365 Finance &amp; Supply Chain Management. Every command returns a JSON envelope for AI agents.</Description>
+    <PackageTags>d365fo;dynamics-365;electronic-reporting;er;cli</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
 </Project>

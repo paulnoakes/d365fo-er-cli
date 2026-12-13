@@ -15,15 +15,92 @@ ER configurations (data models, model mappings and formats) are built in the ER 
 - **Checkable:** validate references, versions and bindings *before* importing into an environment.
 - **Agent-friendly:** every command returns a stable JSON envelope, so tools such as GitHub Copilot, Claude Code and Copilot Studio (via MCP) can drive it.
 
-It is inspired by, and follows the project shape of, [d365fo-cli](https://github.com/dynamics365ninja/d365fo-cli), which does the same job for X++ and AOT metadata.
+It is a sister project of [d365fo-cli](https://github.com/dynamics365ninja/d365fo-cli), which does the same job for X++ and AOT metadata, and it follows the same project shape.
+
+### Relationship with d365fo-cli
+
+`d365fo-er-cli` **depends on d365fo-cli**. ER data sources refer to AOT objects (tables,
+relations, classes, enums and extended data types), and d365fo-cli already keeps an index
+of them. So `d365fo-er` uses `d365fo` to look up and check those names, and does not keep
+a second AOT index. `d365fo-er` itself only knows about ER configurations.
+
+## Knowledge base
+
+[`docs/er-xml/`](docs/er-xml/README.md) describes how ER configuration XML works: the
+file, components, data models, formats, bindings and formulas, derivation, and the enum
+codes. It is written in our own words from a study of Microsoft's published configurations
+and the ER engine's enums. It ships with the repository, so you do not need to download
+anything to read it.
+
+## Install
+
+You need:
+
+1. [d365fo-cli](https://github.com/dynamics365ninja/d365fo-cli), installed and indexed
+   (`d365fo doctor` reports no errors). See its setup guide.
+2. The [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+Then install `d365fo-er` as a .NET tool:
+
+```sh
+dotnet tool install --global d365fo-er-cli
+d365fo-er version
+```
+
+### Install from source
+
+Until the package is on NuGet, build and install it from a clone of this repository:
+
+```sh
+dotnet pack src/D365FO.Er.Cli --configuration Release --output artifacts
+dotnet tool install --global d365fo-er-cli --add-source artifacts
+```
+
+To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-source artifacts`.
+
+## Use with Claude Code
+
+This repository is also a Claude Code plugin. The plugin adds the `d365fo-er` skill,
+which tells Claude when to use the CLI, which commands to run and which rules apply
+(for example: never hand-edit ER XML).
+
+```
+/plugin install d365fo-er --marketplace paulnoakes/d365fo-er-cli
+```
+
+On older versions of Claude Code, add the marketplace first:
+
+```
+/plugin marketplace add paulnoakes/d365fo-er-cli
+/plugin install d365fo-er@d365fo-er-cli
+```
+
+The plugin contains the skill only. Install the CLI as shown above, so that `d365fo-er`
+is on your PATH. Claude runs it through its shell tool and reads the JSON output.
+Install the d365fo-cli skills as well: the `d365fo-er` skill hands AOT questions (tables,
+classes, enums, X++) to the `d365fo-cli` skill.
+
+The skill lives in [`skills/d365fo-er/SKILL.md`](skills/d365fo-er/SKILL.md). A test
+fails if its command table and `d365fo-er help` disagree, so add each new command to both.
 
 ## Roadmap
 
 1. Project skeleton and a `version` command.
 2. Tests and CI.
 3. Read one exported ER configuration and report its name, type and version.
-4. Decompile, search, validate and scaffold.
-5. Agent skills, then an MCP adapter.
+4. A `doctor` command that checks the CLI's setup, including that `d365fo` is installed
+   and its index is healthy.
+5. A configuration index: `d365fo-er index add <folder>` catalogues a folder of ER exports
+   (configurations, versions, parents, components, model fields, format elements and
+   formula functions). It lets commands resolve a format's data model and base, and find
+   examples. The folder can hold your own exports and, if you want them, Microsoft's
+   configurations from the LCS shared asset library ("GER Configurations - All"). Each
+   developer downloads that package from LCS; it is licensed Microsoft content, so it is
+   not shipped here.
+6. Decompile, search and validate. Validation checks AOT names in data sources through
+   `d365fo`.
+7. Scaffold new and derived configurations.
+8. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
 
 ## Contributing
 
