@@ -31,7 +31,7 @@
           <Contents.>
             <ERObjectOperationModify ModifiedProperties="parmName" Object="{c3000000-0000-4000-8000-0000000000f1}">
               <Data>
-                <ERTextFormatExcelFileComponent Name="Not a real output" />
+                <ERTextFormatExcelFileComponent ID.="{c3000000-0000-4000-8000-0000000000f9}" Name="Not a real output" />
               </Data>
             </ERObjectOperationModify>
           </Contents.>

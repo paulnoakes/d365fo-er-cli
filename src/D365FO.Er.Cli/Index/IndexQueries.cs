@@ -281,7 +281,12 @@ public sealed partial class ConfigurationIndex
         var rows = Query("""
             SELECT kind, component_id, version, name, derived_from_id, derived_from_version, has_delta, roots,
                    model_id, model_version, model_name, model_root, direction, format_id, format_version,
-                   file_types, import
+                   file_types, import,
+                   (SELECT content FROM files WHERE id = components.file_id),
+                   (SELECT count(*) FROM model_fields WHERE component_row = components.id),
+                   (SELECT count(*) FROM format_elements WHERE component_row = components.id),
+                   (SELECT count(*) FROM data_sources WHERE component_row = components.id),
+                   (SELECT count(*) FROM bindings WHERE component_row = components.id)
             FROM components WHERE file_id = $f ORDER BY id
             """,
             r => new
@@ -303,6 +308,9 @@ public sealed partial class ConfigurationIndex
                 FormatVersion = r.IsDBNull(14) ? (int?)null : r.GetInt32(14),
                 FileTypes = r.IsDBNull(15) ? null : r.GetString(15),
                 Import = r.IsDBNull(16) ? (bool?)null : r.GetInt32(16) == 1,
+                Content = r.GetInt32(17) == 1
+                    ? new { fields = r.GetInt32(18), elements = r.GetInt32(19), dataSources = r.GetInt32(20), bindings = r.GetInt32(21) }
+                    : null,
             },
             ("$f", fileId));
 
@@ -320,6 +328,8 @@ public sealed partial class ConfigurationIndex
             derivedFrom = c.DerivedId is null ? null : ResolveComponent(c.DerivedId, c.DerivedVersion, c.Kind, pinned),
             model = c.ModelId is null ? null : ResolveComponent(c.ModelId, c.ModelVersion, "DataModel", pinned, c.ModelName, c.ModelRoot),
             format = c.FormatId is null ? null : ResolveComponent(c.FormatId, c.FormatVersion, "Format", pinned),
+            // Counts of what 'find' can search; null for older versions, whose content is not indexed.
+            content = c.Content,
         }).ToList();
     }
 
