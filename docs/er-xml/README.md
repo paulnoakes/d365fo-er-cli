@@ -1,0 +1,283 @@
+# ER configuration XML: what we know
+
+This is the knowledge base for the XML that the ER designer exports. It is written
+in our own words from a study of Microsoft's published configurations (the
+"GER Configurations - All" package from the LCS shared asset library), plus the enum
+values in the ER engine of a D365 F&SCM development box. **No Microsoft configuration
+XML is stored in this repository.** Snippets here are cut down to show only the shape.
+
+Each finding has a confidence mark:
+
+- **Confirmed:** checked across the whole package with a script
+  ([`scripts/er_inventory.py`](../../scripts/er_inventory.py),
+  [`scripts/er_delta.py`](../../scripts/er_delta.py)), or read from the ER engine.
+- **Likely:** seen in several files, not checked across all of them.
+- **Guess:** inferred, needs proof.
+
+Pages:
+
+- This page: the file, components, data models, formats, bindings and formulas, data
+  sources, derivation.
+- [Study set](study-set.md): what six typical configurations look like.
+- [Enums](enums.md): the codes that appear in the XML and what they mean.
+
+## The package we studied
+
+| Fact | Value |
+|---|---|
+| Files | 2,698 XML files, 3.6 GB, all parse without errors |
+| File name | `<Configuration name> <solution GUID>,<version>.xml` (some have no `,<version>`) |
+| Distinct configurations (solutions) | 1,397, all with vendor Microsoft |
+| Versions per configuration | 1 to 12; 917 configurations have only 1 version in the package |
+| Configurations by top component | 1,137 formats, 210 model mappings, 46 data models, 4 tax contexts |
+| Configurations under another one in the tree | 1,302 of 1,397. Depth up to 4. Every parent is in the package |
+| Most-used parents | LTM Tax Report (88), Customer invoice model (87), Payment model (58) |
+
+## One file = one configuration version (confirmed)
+
+```xml
+<ERSolutionVersion Number="26" PublicVersionNumber="43.56.26" VersionStatus="1" DateTime="..." Description="...">
+  <Prerequisites>...</Prerequisites>          <!-- optional: product versions / KBs -->
+  <Solution>
+    <ERSolution ID.="{solution GUID}" Name="..." Base="{parent solution GUID},56"
+                CountryRegionCodes="BE" Description="...">
+      <Labels>...</Labels>                     <!-- optional: label translations -->
+      <Tags>...</Tags>                         <!-- optional: functional area tags -->
+      <Vendor><ERVendor Name="Microsoft" Url="..." /></Vendor>
+      <Contents.>
+        <Ref. ID.="{component GUID}" />        <!-- the components of this configuration -->
+      </Contents.>
+    </ERSolution>
+  </Solution>
+  <Updates>...</Updates>                       <!-- optional: KB articles -->
+  <Contents.>
+    <!-- one ...Version element per component, see below -->
+  </Contents.>
+</ERSolutionVersion>
+```
+
+- `Number` is this configuration's own version.
+- `PublicVersionNumber` is the version shown in the ER workspace: the version numbers of
+  the parent chain, joined by dots and ending with this one. **Confirmed** in 2,687 of
+  2,698 files; the 11 exceptions are old one-off numbers such as `1.1`.
+- `VersionStatus`: 0 Draft, 1 Completed, 2 Shared, 3 Discontinued. **Confirmed** from
+  the engine. The package has only 1 (2,313 files) and 2 (385 files).
+- `Base="{GUID},N"` on `ERSolution` names the **parent configuration** in the
+  configuration tree and the parent version. A format's parent is usually its data
+  model configuration. This alone does **not** mean that the components are derived
+  (see "Derivation" below).
+- **Every component in a file belongs to that file's configuration** (6,396 of 6,397).
+  A file does not carry its parent's components. To read a format with its model, you
+  need the parent configuration's file too. **Confirmed.**
+
+### Labels (confirmed)
+
+`ERSolution/Labels` holds `ERLabel LabelId="..." LabelValue="..." LanguageId="..."`,
+one per label and language. Formulas use them as `@"GER_LABEL:LabelId"`, stored as an
+`ERExpressionStringLabel` node.
+
+### Naming conventions in the serialiser (confirmed)
+
+- An attribute ending in `.` is an identity: `ID.` is an object's own GUID.
+- `Ref.` is a reference to an object by GUID.
+- `Contents.` holds an object's child objects.
+- A reference to a specific version is written `{GUID},N`.
+- GUIDs appear in upper case and in lower case. Compare them case-insensitively.
+- Property names in deltas (`parmValue`, `ParmValue`) also vary in case.
+
+## Components (confirmed)
+
+The root `Contents.` holds one `…Version` element for each component:
+
+| Component version element | Inner element | Files | What it is |
+|---|---|---|---|
+| `ERDataModelVersion` | `ERDataModel` | 513 | Data model |
+| `ERModelMappingVersion` | `ERModelMapping` | 802 | Model mapping (data sources → model, or model → tables for import) |
+| `ERFormatVersion` | `ERTextFormat` | 1,814 | Format (layout) |
+| `ERFormatMappingVersion` | `ERFormatMapping` | 1,818 | Format mapping (bindings from data sources to format elements) |
+| `TaxDocumentContextVersion`, `TaxDefinitionContextVersion` | | 23 | Tax engine contexts; out of scope for now |
+
+- A format configuration has a format and a format mapping. A model mapping
+  configuration can hold several `ERModelMapping`s (one per model root, for example
+  "Customer Invoice" and "Project Invoice").
+- Each component version has its own `ID.="{component GUID},N"` and `Number`,
+  separate from the configuration's version number.
+- `ERModelMapping`: `Model="{model GUID}"`, `ModelVersion="{model GUID},N"`,
+  `ModelName`, `DataContainerDescriptor="<model root name>"`, and `Direction`
+  (absent = to model, `1` = to destination, used for import).
+- `ERFormatMapping`: `Format="{format GUID}"`, `FormatVersion="{format GUID},N"`.
+- `ERTextFormat` `Type` is an optional hint about the output: `…AttributeXML` (608),
+  `…Excel` (430), `…Text` (153), `…JSON` (49), `…PDF` (19), `…Word` (1). 556 formats
+  have no `Type`. `DataImportSupport="1"` (175) marks a format used to import files.
+
+## Data models (confirmed)
+
+A model is a set of `ERDataContainerDescriptor` records (one per record type), each with
+`ERDataContainerDescriptorItem` fields. One descriptor per model root has `IsRoot="1"`.
+An enumeration is a descriptor with `IsEnum="1"`. Record, record list and enum fields
+name their type in `TypeDescriptor`.
+
+Field `Type` codes (engine enum `LFDataItemType`):
+
+| `Type` | Meaning | Count in package |
+|---|---|---|
+| 1 | Boolean | 9,254 |
+| 2 | Guid | 334 |
+| 3 | Int64 | 1,602 |
+| 4 | Integer | 3,707 |
+| 5 | Real | 28,596 |
+| 6 | String | 89,951 |
+| 7 | Date | 8,727 |
+| 8 | Time | 91 |
+| 9 | Enumeration (`TypeDescriptor` = enum) | 38,634 |
+| 10 | Record (`TypeDescriptor` = record type) | 20,766 |
+| 11 | Record list (`TypeDescriptor` = record type) | 15,675 |
+| 13 | Container (binary) | 546 |
+| 14 | DateTime | 934 |
+
+(0 is Void. 12 is not used.)
+
+## Formats (confirmed)
+
+Every format, whatever it produces, is an `ERTextFormat`. The output comes from the
+elements inside it:
+
+| Output | Elements | Files |
+|---|---|---|
+| XML | `ERTextFormatXMLElement`, `ERTextFormatXMLAttribute`, `ERTextFormatXMLSequence` | 961 |
+| Excel (`.xlsx`) and Word (`.docx`) | `ERTextFormatExcelFileComponent`, `…ExcelSheet`, `…ExcelRange`, `…ExcelCell` | 718 |
+| Text (fixed or delimited) | `ERTextFormatSequence`, `ERTextFormatString` | 341 |
+| JSON | `ERTextFormatJSONObject`, `…JSONProperty`, `…JSONArray` | 61 |
+| PDF (fillable form) | `ERTextFormatPDFFileComponent`, `…FieldComponent`, `…PDFTemplate` | 18 |
+
+- The tree starts under `Root`. A `ERTextFormatFolderComponent` makes a ZIP. Inside it,
+  each `ERTextFormatFileComponent` (text/XML/JSON) or `ERTextFormatExcelFileComponent`
+  (Excel/Word) makes one file. One format can make several files of different types: BACS
+  (UK) makes a text payment file and an Excel control report in one ZIP.
+- Every element has its own `ID.` GUID. Bindings point at elements by this GUID.
+- `Multiplicity` on elements: 1 exactly one, 10 zero or one, 20 one or many, 200 zero or
+  many. **Confirmed** from the engine.
+- Leaf value elements: `ERTextFormatString` (`MinimalLength`, `MaximalLength`,
+  `Alignment`, `AppendCharacter`, `Transformation`, or a fixed `Value`),
+  `ERTextFormatDate` (`DateFormat`), `ERTextFormatNumeric`, `ERTextFormatBase64Component`
+  and others.
+- **Text formats:** `ERTextFormatSequence` with `DelimiterType` (0 none, 1 CR LF, 2 CR,
+  3 LF, 4 tab, 5 space) or a literal `Delimiter`. A fixed-width field is a string with
+  `MinimalLength` = `MaximalLength`. The file's `Encoding` is set on the file component
+  (for example `windows-1252` for BACS).
+- **Named transformations:** `TransformationRepository/ERNamedTransformationsRepository`
+  holds reusable `ERNamedTextTransformation`s (a formula over `parameter`). An element
+  uses one with `Transformation="{transformation GUID}"`.
+
+### Excel and Word templates (confirmed)
+
+- Word formats use the **Excel** elements. The template name ends in `.docx` (120) or
+  `.xlsx` (1,231).
+- The template file is stored inside the format: the last child of the
+  `ERTextFormatExcelFileComponent` is `<ERTextFormatExcelTemplate Filename="x.docx">`
+  with a `Contents.` holding the file as **base64** (a ZIP, so it starts `UEsDB`).
+  `AttachmentGuid` on the file component identifies it.
+- `ERTextFormatExcelSheet ExcelSheetName="..."` → `ERTextFormatExcelRange ExcelRange="..."`
+  → `ERTextFormatExcelCell ExcelRange="..."`. `ExcelRange` is the **name** of a range in
+  the template (an Excel named range, or the matching name in the Word template).
+  `ReplicationDirection` on a range: 0 none, 1 vertical, 2 horizontal.
+
+## Bindings and formulas (confirmed)
+
+- A **format mapping** binds format elements with
+  `ERFormatComponentPropertyBinding Component="{format element GUID}"`. Without
+  `PropertyName` the binding gives the element's value (or, for a repeating element,
+  the list to repeat over). With it, it sets another property. Counts across the
+  package: `Enabled` 3,586,517; `CollectedDataKeyName` 2,289; `Validation` 2,074;
+  `FileName` 1,677; `ShouldBeRemoved` 1,173; `CollectedDataKeyValue` 1,127;
+  `ElementName` 504; `FileLanguage` 491; others fewer than 100.
+- A **model mapping** binds model fields with
+  `ERDataContainerPathBinding Path="Payments/DocumentNum"`. A validation is an
+  `ERDataContainerPathValidationBinding`.
+- **Every formula is stored twice:**
+  1. `ExpressionAsString`: the formula text, as typed in the formula designer.
+  2. `<Expression>`: the same formula as a tree of typed nodes, for example
+     `ERExpressionStringLeft` with `Input` and `NumChars` children.
+
+  A tool that writes a formula must write both, and they must agree. A reader can use
+  either. The package uses 228 node types and 104 function names.
+- `SyntaxVersion="1"` is on most bindings (3.7 million of 3.8 million).
+- Paths in the tree use `/`; in the formula text they use `.`. Names that start with `$`
+  (calculated fields) or `<` (relations) are quoted in the text:
+  `'$PaymentByDebtor'.Amount`, `CustInvoiceJour.'<Relations'.CustInvoiceTrans`.
+
+Most-used formula functions: `IF`, `FIRSTORNULL`, `AND`, `FILTER`, `NOT`, `WHERE`,
+`CASE`, `OR`, `ABS`, `ISEMPTY`, `CONCATENATE`, `REPLACE`, `TEXT`, `NUMBERFORMAT`, `LEN`,
+`COUNT`, `DATEFORMAT`.
+
+## Data sources (confirmed)
+
+Data sources sit under `Datasource/ERModelDefinition/Contents.` as a **flat list** of
+`ERModelItemDefinition`s. Nesting is given by `ParentPath`, not by XML nesting:
+`ParentPath="CustInvoiceJour/<Relations/CustInvoiceTrans"` puts a data source under a
+table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name="..."` →
+`ValueSource` → one handler:
+
+| Handler | Files | What it is |
+|---|---|---|
+| `ERModelDataSourceHandler` | 1,767 | The data model (`model`), with `ModelGuid` and `RevisionNumber` |
+| `EREmptyContainerDataSourceHandler` | 1,555 | A container to group other data sources |
+| `ERModelExpressionItem` | 2,024 | A calculated field (`$Name`), a formula |
+| `ERModelGroupByFunction` | 1,545 | Group by (`ListToGroup`, `GroupedFields`, `Aggregations`) |
+| `ERModelEnumDataSourceHandler` | 1,214 | A data model enumeration |
+| `EREnumDataSourceHandler` | 730 | An application enum (`EnumName`) |
+| `ERUserParameterDataSourceHandler` | 624 | A user input parameter (`ExtendedDataTypeName`) |
+| `ERTableDataSourceHandler` | 604 | An application table (`Table`, `AskForQuery`, `IsCrossCompany`) |
+| `ERFormatEnumDataSourceHandler` | 594 | A format enumeration |
+| `ERClassDataSourceHandler` | 340 | An X++ class (`ClassName`) |
+| `ERObjectDataSourceHandler` | 276 | An X++ object (`ClassName`) |
+| `ERListJoinDatasource` | 257 | Join of lists (inner 0 / outer 1) |
+| `ERImportFormatDatasource` / `ERExportFormatDatasource` | 169 / 111 | A format as a data source (`FormatGUID`) |
+
+`PathsToCache` lists data source paths to cache (`ERPathToCache Path="..."`), used in
+364 files.
+
+### Import (confirmed structure, likely meaning)
+
+An import uses a format with `DataImportSupport="1"` that parses a file, and a model
+mapping with `Direction="1"` whose `DestinationDefinition` writes to tables:
+`ERTableDestination Table="..." RecordAction="..."`. `RecordAction` is 1 (143), 2 (333)
+or 3 (1); the meaning is a **guess** (insert / insert or update / update).
+
+## Derivation (confirmed)
+
+A component can be **derived** from a component in the parent configuration. Then the
+component's inner element has `Base="{base component GUID},N"` (for example
+`<ERTextFormat ... Base="{...},18">`). The derived component version holds:
+
+1. **Its full content**, as the designer shows it. In 428 of 598 derived formats we
+   compared, the derived format holds at least 90% of its base's element GUIDs; the
+   rest delete many base elements. Insert operations refer to objects in the derived
+   component's own content (2,776 of 2,799). So a derived file **can be read on its own**.
+2. A `<Delta>` with an `ERObjectOperationSequence`: the list of differences from the
+   base. The designer uses it to rebase onto a new base version.
+   - `ERObjectOperationInsert Destination="{parent GUID}" AppendBefore="{sibling GUID}"`
+     with `Ref.` to the inserted objects;
+   - `ERObjectOperationModify Object="{GUID}" ModifiedProperties="parmA,parmB"` with
+     a `Data` element holding the new values. `Object` can name a part of an object:
+     `{GUID}.FormattingParameters`, `.Attachment`, `.ConditionHost`, `.MessageHost`. For
+     model mappings `Object` is a model path, not a GUID (12,134 times).
+     `ModifiedProperties` are `parm` + property name, comma-separated, in either case;
+   - `ERObjectOperationDelete Object="{GUID}" ObjectContainer="{parent GUID}"`.
+
+1,999 component versions carry a delta. The commonest change is a formula
+(`parmExpressionAsString` and `parmExpression` together).
+
+A configuration whose `ERSolution` has a `Base` but whose components have none (for
+example BACS (UK) under Payment model) is **not** derived: it is a new format that
+uses the parent's data model.
+
+## Open questions
+
+1. `ERTableDestination RecordAction` values.
+2. How Word content controls map to `ExcelRange` names inside the `.docx`.
+3. When a derived format holds less than 90% of its base: are those all deletes?
+4. The rule the designer uses to apply a delta to a new base, and the
+   `ConflictResolutionMethod` codes in the engine.
+5. The full list of `ERExpression…` node types and the function each one implements,
+   to write formulas.
