@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-made sample for tests. Not a Microsoft configuration. -->
+<ERSolutionVersion Number="1" PublicVersionNumber="3.1" VersionStatus="3">
+  <Solution>
+    <ERSolution ID.="{d4000000-0000-4000-8000-000000000001}" Base="{A1000000-0000-4000-8000-000000000001},3" Name="Sample import mapping">
+      <Contents.>
+        <Ref. ID.="{D4000000-0000-4000-8000-000000000002}" />
+      </Contents.>
+    </ERSolution>
+  </Solution>
+  <Contents.>
+    <ERModelMappingVersion ID.="{D4000000-0000-4000-8000-000000000002},2" Number="2">
+      <Mapping>
+        <ERModelMapping ID.="{D4000000-0000-4000-8000-000000000002}" DataContainerDescriptor="Import" Direction="1" Model="{A1000000-0000-4000-8000-000000000002}" ModelName="Sample payment model" ModelVersion="{A1000000-0000-4000-8000-000000000002},5" Name="Import lines" />
+      </Mapping>
+    </ERModelMappingVersion>
+  </Contents.>
+</ERSolutionVersion>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-made sample for tests. Not a Microsoft configuration. -->
+<ERSolutionVersion DateTime="2026-01-02T00:00:00" Number="7" PublicVersionNumber="3.7" VersionStatus="1">
+  <Solution>
+    <ERSolution ID.="{b2000000-0000-4000-8000-000000000001}" Base="{a1000000-0000-4000-8000-000000000001},3" CountryRegionCodes="GB, IE" Name="Sample payment file">
+      <Vendor>
+        <ERVendor Name="d365fo-er-cli tests" Url="https://example.com" />
+      </Vendor>
+      <Contents.>
+        <Ref. ID.="{B2000000-0000-4000-8000-000000000002}" />
+        <Ref. ID.="{B2000000-0000-4000-8000-000000000003}" />
+      </Contents.>
+    </ERSolution>
+  </Solution>
+  <Contents.>
+    <ERFormatVersion ID.="{B2000000-0000-4000-8000-000000000002},4" Number="4">
+      <Format>
+        <ERTextFormat ID.="{B2000000-0000-4000-8000-000000000002}" Name="Sample payment file">
+          <Root>
+            <ERTextFormatFolderComponent ID.="{b2000000-0000-4000-8000-0000000000f0}" Name="Zip">
+              <Contents.>
+                <ERTextFormatFileComponent ID.="{b2000000-0000-4000-8000-0000000000f1}" Encoding="windows-1252" Name="Payments">
+                  <Contents.>
+                    <ERTextFormatSequence ID.="{b2000000-0000-4000-8000-0000000000f2}" DelimiterType="1" Name="Lines">
+                      <Contents.>
+                        <ERTextFormatString ID.="{b2000000-0000-4000-8000-0000000000f3}" MaximalLength="11" MinimalLength="11" Name="Amount" />
+                      </Contents.>
+                    </ERTextFormatSequence>
+                  </Contents.>
+                </ERTextFormatFileComponent>
+                <ERTextFormatExcelFileComponent ID.="{b2000000-0000-4000-8000-0000000000f4}" AttachmentGuid="{b2000000-0000-4000-8000-0000000000f5}" Name="Letter">
+                  <Attachment>
+                    <ERTextFormatExcelTemplate Filename="&lt;descr/&gt;Letter" />
+                  </Attachment>
+                  <Contents.>
+                    <ERTextFormatExcelCell ID.="{b2000000-0000-4000-8000-0000000000f6}" ExcelRange="Total" />
+                  </Contents.>
+                  <ERTextFormatExcelTemplate Filename="Letter.docx">
+                    <Contents.>UEsDBA==</Contents.>
+                  </ERTextFormatExcelTemplate>
+                </ERTextFormatExcelFileComponent>
+              </Contents.>
+            </ERTextFormatFolderComponent>
+          </Root>
+        </ERTextFormat>
+      </Format>
+    </ERFormatVersion>
+    <ERFormatMappingVersion ID.="{B2000000-0000-4000-8000-000000000003},6" Number="6">
+      <Mapping>
+        <ERFormatMapping ID.="{B2000000-0000-4000-8000-000000000003}" Format="{B2000000-0000-4000-8000-000000000002}" FormatVersion="{B2000000-0000-4000-8000-000000000002},4" Name="Sample payment file">
+          <Binding>
+            <ERFormatBinding>
+              <Contents.>
+                <ERFormatComponentPropertyBinding Component="{b2000000-0000-4000-8000-0000000000f3}" ExpressionAsString="model.Lines.Amount">
+                  <Expression>
+                    <ERExpressionRealItemValue ItemPath="model/Lines/Amount" />
+                  </Expression>
+                </ERFormatComponentPropertyBinding>
+              </Contents.>
+            </ERFormatBinding>
+          </Binding>
+        </ERFormatMapping>
+      </Mapping>
+    </ERFormatMappingVersion>
+  </Contents.>
+</ERSolutionVersion>

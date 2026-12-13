@@ -1,4 +1,5 @@
 using System.Reflection;
+using D365FO.Er.Cli.Configurations;
 
 namespace D365FO.Er.Cli;
 
@@ -9,6 +10,15 @@ namespace D365FO.Er.Cli;
 /// </summary>
 public static class CliApp
 {
+    /// <summary>The commands, as 'help' lists them. The skill's command table must match.</summary>
+    private static readonly (string Name, string Usage, string Description)[] Commands =
+    [
+        ("info", "d365fo-er info <file>",
+            "Read one exported ER configuration and report its name, kind, version, parent and components."),
+        ("version", "d365fo-er version", "Show the CLI version."),
+        ("help", "d365fo-er help", "Show this list of commands."),
+    ];
+
     public static Envelope Run(string[] args)
     {
         // For now we read the first argument by hand; a proper command-line
@@ -17,11 +27,30 @@ public static class CliApp
 
         return command switch
         {
+            "info" => Info(args),
             "version" or "--version" => Version(),
             "help" or "--help" or "-h" => Help(),
             _ => Envelope.Failure(command, "UNKNOWN_COMMAND",
                 $"Unknown command '{command}'. Run 'd365fo-er help' to see the commands."),
         };
+    }
+
+    private static Envelope Info(string[] args)
+    {
+        if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+        {
+            return Envelope.Failure("info", "MISSING_ARGUMENT",
+                "Give the path of an exported ER configuration file: d365fo-er info <file>");
+        }
+
+        try
+        {
+            return Envelope.Success("info", ConfigurationReader.Read(args[1]));
+        }
+        catch (ConfigurationReadException ex)
+        {
+            return Envelope.Failure("info", ex.Code, ex.Message);
+        }
     }
 
     private static Envelope Version()
@@ -40,11 +69,7 @@ public static class CliApp
 
     private static Envelope Help() => Envelope.Success("help", new
     {
-        usage = "d365fo-er <command>",
-        commands = new[]
-        {
-            new { name = "version", description = "Show the CLI version." },
-            new { name = "help", description = "Show this list of commands." },
-        },
+        usage = "d365fo-er <command> [arguments]",
+        commands = Commands.Select(c => new { name = c.Name, usage = c.Usage, description = c.Description }),
     });
 }
