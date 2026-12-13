@@ -1,5 +1,6 @@
 using System.Reflection;
 using D365FO.Er.Cli.Configurations;
+using D365FO.Er.Cli.Tools;
 
 namespace D365FO.Er.Cli;
 
@@ -15,11 +16,14 @@ public static class CliApp
     [
         ("info", "d365fo-er info <file>",
             "Read one exported ER configuration and report its name, kind, version, parent and components."),
+        ("doctor", "d365fo-er doctor",
+            "Check the setup: this CLI, and d365fo-cli (installed, its version, and 'd365fo doctor')."),
         ("version", "d365fo-er version", "Show the CLI version."),
         ("help", "d365fo-er help", "Show this list of commands."),
     ];
 
-    public static Envelope Run(string[] args)
+    /// <param name="tools">Runs external tools (d365fo). Tests pass a fake; null runs real processes.</param>
+    public static Envelope Run(string[] args, IToolRunner? tools = null)
     {
         // For now we read the first argument by hand; a proper command-line
         // parser comes in when there are enough commands to need one.
@@ -28,6 +32,7 @@ public static class CliApp
         return command switch
         {
             "info" => Info(args),
+            "doctor" => Doctor.Run(CliVersion(), tools ?? new ProcessToolRunner()),
             "version" or "--version" => Version(),
             "help" or "--help" or "-h" => Help(),
             _ => Envelope.Failure(command, "UNKNOWN_COMMAND",
@@ -53,19 +58,16 @@ public static class CliApp
         }
     }
 
-    private static Envelope Version()
-    {
-        var version = typeof(CliApp).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion ?? "unknown";
+    private static string CliVersion() => typeof(CliApp).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+        .InformationalVersion ?? "unknown";
 
-        return Envelope.Success("version", new
-        {
-            name = "d365fo-er",
-            version,
-            runtime = Environment.Version.ToString(),
-        });
-    }
+    private static Envelope Version() => Envelope.Success("version", new
+    {
+        name = "d365fo-er",
+        version = CliVersion(),
+        runtime = Environment.Version.ToString(),
+    });
 
     private static Envelope Help() => Envelope.Success("help", new
     {
