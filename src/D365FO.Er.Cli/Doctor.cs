@@ -1,0 +1,166 @@
+using System.Text.Json;
+using D365FO.Er.Cli.Tools;
+
+namespace D365FO.Er.Cli;
+
+/// <summary>One check that 'd365fo-er doctor' makes.</summary>
+/// <param name="Severity">"ok", "warning" or "error".</param>
+/// <param name="Fix">What to do when the check is not ok.</param>
+public sealed record DoctorCheck(string Name, bool Ok, string Severity, string? Detail, string? Fix = null);
+
+/// <summary>
+/// Checks the setup that d365fo-er needs: the CLI itself and d365fo-cli, which it
+/// depends on to look up AOT names (tables, classes, enums).
+/// </summary>
+public static class Doctor
+{
+    private static readonly TimeSpan VersionTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DoctorTimeout = TimeSpan.FromSeconds(120);
+
+    private const string InstallD365Fo =
+        "Install d365fo-cli and build its index: see https://github.com/dynamics365ninja/d365fo-cli. Then run 'd365fo doctor'.";
+
+    public static Envelope Run(string cliVersion, IToolRunner tools)
+    {
+        var checks = new List<DoctorCheck>
+        {
+            new("d365fo-er", true, "ok", $"{cliVersion} on .NET {Environment.Version}"),
+        };
+
+        var path = tools.Find("d365fo");
+        if (path is null)
+        {
+            checks.Add(new DoctorCheck("d365fo.installed", false, "error",
+                "'d365fo' was not found on PATH. d365fo-er needs it to check AOT names in ER data sources.",
+                InstallD365Fo));
+        }
+        else
+        {
+            checks.Add(new DoctorCheck("d365fo.installed", true, "ok", path));
+            checks.Add(VersionCheck(tools, path));
+            checks.AddRange(D365FoDoctorChecks(tools, path));
+        }
+
+        var healthy = checks.All(c => c.Severity != "error");
+        var data = new
+        {
+            healthy,
+            hasWarnings = checks.Any(c => c.Severity == "warning"),
+            checks,
+        };
+
+        if (healthy)
+        {
+            return Envelope.Success("doctor", data);
+        }
+
+        var failed = string.Join(", ", checks.Where(c => c.Severity == "error").Select(c => c.Name));
+        return new Envelope(false, "doctor", data,
+            new EnvelopeError("SETUP_INCOMPLETE", $"The setup is not complete. Failed checks: {failed}. See data.checks for how to fix them."));
+    }
+
+    private static DoctorCheck VersionCheck(IToolRunner tools, string path)
+    {
+        var (data, problem) = RunJson(tools, path, ["version", "--output", "json"], VersionTimeout);
+        if (data is null)
+        {
+            return new DoctorCheck("d365fo.version", false, "error", problem, InstallD365Fo);
+        }
+
+        var version = data.Value.TryGetProperty("version", out var v) ? v.GetString() : null;
+        return new DoctorCheck("d365fo.version", true, "ok", version ?? "unknown");
+    }
+
+    private static IEnumerable<DoctorCheck> D365FoDoctorChecks(IToolRunner tools, string path)
+    {
+        var (data, problem) = RunJson(tools, path, ["doctor", "--output", "json"], DoctorTimeout);
+        if (data is null)
+        {
+            yield return new DoctorCheck("d365fo.doctor", false, "error", problem, "Run 'd365fo doctor' and fix what it reports.");
+            yield break;
+        }
+
+        var allOk = data.Value.TryGetProperty("allOk", out var a) && a.ValueKind == JsonValueKind.True;
+        var hasWarnings = data.Value.TryGetProperty("hasWarnings", out var w) && w.ValueKind == JsonValueKind.True;
+
+        var failing = new List<string>();
+        var warnings = new List<string>();
+        if (data.Value.TryGetProperty("checks", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var check in list.EnumerateArray())
+            {
+                var name = check.TryGetProperty("name", out var n) ? n.GetString() ?? "?" : "?";
+                var severity = check.TryGetProperty("severity", out var s) ? s.GetString() : null;
+                var ok = check.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True;
+                if (!ok || severity == "error")
+                {
+                    failing.Add(name);
+                }
+                else if (severity == "warning")
+                {
+                    warnings.Add(name);
+                }
+            }
+        }
+
+        if (!allOk)
+        {
+            var detail = failing.Count > 0 ? $"Failed: {string.Join(", ", failing)}." : "d365fo doctor reports a problem.";
+            yield return new DoctorCheck("d365fo.doctor", false, "error", detail, "Run 'd365fo doctor' and fix what it reports.");
+        }
+        else if (hasWarnings || warnings.Count > 0)
+        {
+            yield return new DoctorCheck("d365fo.doctor", true, "warning",
+                $"Warnings: {string.Join(", ", warnings)}.", "Run 'd365fo doctor' to see the warnings.");
+        }
+        else
+        {
+            yield return new DoctorCheck("d365fo.doctor", true, "ok", "All d365fo checks pass.");
+        }
+    }
+
+    /// <summary>Runs d365fo and returns the 'data' of its JSON envelope, or a problem.</summary>
+    private static (JsonElement? Data, string? Problem) RunJson(
+        IToolRunner tools, string path, string[] arguments, TimeSpan timeout)
+    {
+        var command = $"d365fo {string.Join(' ', arguments)}";
+        ToolResult result;
+        try
+        {
+            result = tools.Run(path, arguments, timeout);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return (null, $"'{command}' could not start: {ex.Message}");
+        }
+
+        if (result.TimedOut)
+        {
+            return (null, $"'{command}' did not finish in {timeout.TotalSeconds:0} seconds.");
+        }
+
+        try
+        {
+            using var json = JsonDocument.Parse(result.StandardOutput);
+            var root = json.RootElement;
+            // Use 'data' whenever it is there: a failing 'd365fo doctor' can set ok to
+            // false and still list its checks, and those say what to fix.
+            if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            {
+                return (null, $"'{command}' failed (exit code {result.ExitCode}): {Shorten(result.StandardOutput + result.StandardError)}");
+            }
+
+            return (data.Clone(), null);
+        }
+        catch (JsonException)
+        {
+            return (null, $"'{command}' did not return JSON (exit code {result.ExitCode}): {Shorten(result.StandardOutput + result.StandardError)}");
+        }
+    }
+
+    private static string Shorten(string text)
+    {
+        text = text.Trim();
+        return text.Length <= 300 ? text : text[..300] + "…";
+    }
+}

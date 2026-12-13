@@ -16,21 +16,28 @@ designer in D365 F&SCM exports and imports) through the `d365fo-er` command-line
 
 ## Mandatory first steps
 
-Run both CLIs through the shell tool (Bash, or PowerShell on Windows):
+Run the CLI through the shell tool (Bash, or PowerShell on Windows):
 
 ```sh
-d365fo-er version
-d365fo doctor --output json
+d365fo-er doctor
 ```
 
-- If both return `"ok": true`, continue.
+It checks this CLI and d365fo-cli (installed, its version, and `d365fo doctor`). It
+can take up to a minute, because `d365fo doctor` checks the index. Run it once per
+session, not before every command.
+
+- If it returns `"ok": true`, continue. If `data.hasWarnings` is true, tell the user
+  which checks warn.
+- If it returns `"ok": false` (`SETUP_INCOMPLETE`), read `data.checks`: each failed
+  check has a `detail` and a `fix`. Tell the user. If only the `d365fo.*` checks fail,
+  you can still read ER files, but you cannot check AOT names, so say that any table,
+  class or enum name you report is unchecked.
 - If `d365fo-er` is not found, **stop** and ask the user to install it:
   `dotnet tool install --global d365fo-er-cli`
   (until the package is on NuGet, see "Install from source" in the d365fo-er-cli README).
   Do not fall back to reading or writing ER XML by hand.
-- If `d365fo` is not found or its index is unhealthy, say so. You can still read ER
-  files, but you cannot check AOT names, so say that any table, class or enum name you
-  report is unchecked.
+- If the installed `d365fo-er` has no `doctor` command (`UNKNOWN_COMMAND`), it is an
+  older version: run `d365fo-er version` and `d365fo doctor --output json` instead.
 
 Then run `d365fo-er help` to get the commands that this installed version has. The
 installed version can be older or newer than this skill: **`help` is the truth.**
@@ -82,6 +89,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | Command | What it does |
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
+| `d365fo-er doctor` | Check the setup: this CLI, and d365fo-cli (installed, its version, and `d365fo doctor`). |
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show this list of commands. |
 <!-- commands:end -->

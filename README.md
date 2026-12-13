@@ -44,8 +44,11 @@ Then install `d365fo-er` as a .NET tool:
 
 ```sh
 dotnet tool install --global d365fo-er-cli
-d365fo-er version
+d365fo-er doctor
 ```
+
+`d365fo-er doctor` checks the CLI and d365fo-cli. It reports `"healthy": true` when
+the setup is complete. Each failed check has a `fix` that says what to do.
 
 ### Install from source
 
@@ -63,6 +66,7 @@ To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-s
 | Command | What it does |
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration (the XML file from the ER workspace) and report its name, kind, version, status, parent configuration and components. |
+| `d365fo-er doctor` | Check the setup: this CLI, and d365fo-cli (installed, its version, and `d365fo doctor`). |
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show the commands. |
 
@@ -121,7 +125,7 @@ fails if its command table and `d365fo-er help` disagree, so add each new comman
 2. Tests and CI.
 3. Read one exported ER configuration and report its name, type and version (`info`). **Done.**
 4. A `doctor` command that checks the CLI's setup, including that `d365fo` is installed
-   and its index is healthy.
+   and its index is healthy (`doctor`). **Done.**
 5. A configuration index: `d365fo-er index add <folder>` catalogues a folder of ER exports
    (configurations, versions, parents, components, model fields, format elements and
    formula functions). It lets commands resolve a format's data model and base, and find
