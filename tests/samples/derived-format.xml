@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-made sample for tests. Not a Microsoft configuration. -->
+<ERSolutionVersion Number="2" PublicVersionNumber="3.7.2" VersionStatus="0">
+  <Solution>
+    <ERSolution ID.="{c3000000-0000-4000-8000-000000000001}" Base="{B2000000-0000-4000-8000-000000000001},7" Name="Sample payment file (derived)">
+      <Contents.>
+        <Ref. ID.="{C3000000-0000-4000-8000-000000000002}" />
+      </Contents.>
+    </ERSolution>
+  </Solution>
+  <Contents.>
+    <ErFormatVersion ID.="{C3000000-0000-4000-8000-000000000002},1" Number="1">
+      <Format>
+        <ErTextFormat ID.="{C3000000-0000-4000-8000-000000000002}" Base="{B2000000-0000-4000-8000-000000000002},4" DataImportSupport="1" Name="Sample XML and JSON">
+          <Root>
+            <ERTextFormatFileComponent ID.="{c3000000-0000-4000-8000-0000000000f1}" Name="Xml">
+              <Contents.>
+                <ERTextFormatXMLElement ID.="{c3000000-0000-4000-8000-0000000000f2}" Name="Document" />
+              </Contents.>
+            </ERTextFormatFileComponent>
+            <ERTextFormatFileComponent ID.="{c3000000-0000-4000-8000-0000000000f3}" Name="Json">
+              <Contents.>
+                <ERTextFormatJSONObject ID.="{c3000000-0000-4000-8000-0000000000f4}" Name="Root" />
+              </Contents.>
+            </ERTextFormatFileComponent>
+          </Root>
+        </ErTextFormat>
+      </Format>
+      <Delta>
+        <ERObjectOperationSequence>
+          <Contents.>
+            <ERObjectOperationModify ModifiedProperties="parmName" Object="{c3000000-0000-4000-8000-0000000000f1}">
+              <Data>
+                <ERTextFormatExcelFileComponent Name="Not a real output" />
+              </Data>
+            </ERObjectOperationModify>
+          </Contents.>
+        </ERObjectOperationSequence>
+      </Delta>
+    </ErFormatVersion>
+  </Contents.>
+</ERSolutionVersion>

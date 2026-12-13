@@ -2,7 +2,7 @@
 
 > An AI-ready command-line toolkit for **Electronic Reporting (ER)** in Dynamics 365 Finance & Supply Chain Management.
 
-**Status: early days, built in public.** The CLI does nothing useful yet. It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
+**Status: early days, built in public.** The CLI can read the summary of one exported ER configuration (`d365fo-er info`). It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
 
 ## Why
 
@@ -58,6 +58,38 @@ dotnet tool install --global d365fo-er-cli --add-source artifacts
 
 To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-source artifacts`.
 
+## Commands
+
+| Command | What it does |
+|---|---|
+| `d365fo-er info <file>` | Read one exported ER configuration (the XML file from the ER workspace) and report its name, kind, version, status, parent configuration and components. |
+| `d365fo-er version` | Show the CLI version. |
+| `d365fo-er help` | Show the commands. |
+
+Every command prints one JSON envelope: `{ "ok": true, "command": "...", "data": { ... } }`
+on success, or `{ "ok": false, "command": "...", "error": { "code": "...", "message": "..." } }`
+on failure. The exit code is 0 on success and 1 on failure.
+
+Example (shortened):
+
+```sh
+d365fo-er info "BACS (UK).xml"
+```
+
+```json
+{
+  "ok": true,
+  "command": "info",
+  "data": {
+    "configuration": { "name": "BACS (UK)", "kind": "Format", "version": 12, "publicVersion": "43.12", "status": "Completed", "parent": { "id": "{...}", "version": 43 } },
+    "components": [
+      { "kind": "Format", "name": "UK BACS", "version": 2, "fileTypes": ["Text", "Excel"], "hasDelta": false },
+      { "kind": "FormatMapping", "name": "UK BACS", "version": 9, "format": { "id": "{...}", "version": 2 } }
+    ]
+  }
+}
+```
+
 ## Use with Claude Code
 
 This repository is also a Claude Code plugin. The plugin adds the `d365fo-er` skill,
@@ -87,7 +119,7 @@ fails if its command table and `d365fo-er help` disagree, so add each new comman
 
 1. Project skeleton and a `version` command.
 2. Tests and CI.
-3. Read one exported ER configuration and report its name, type and version.
+3. Read one exported ER configuration and report its name, type and version (`info`). **Done.**
 4. A `doctor` command that checks the CLI's setup, including that `d365fo` is installed
    and its index is healthy.
 5. A configuration index: `d365fo-er index add <folder>` catalogues a folder of ER exports

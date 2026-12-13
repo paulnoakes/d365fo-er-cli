@@ -81,15 +81,41 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 <!-- commands:start -->
 | Command | What it does |
 |---|---|
+| `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show this list of commands. |
 <!-- commands:end -->
+
+### Reading a configuration with `info`
+
+`d365fo-er info <file>` returns, in `data`:
+
+- `configuration`: `id`, `name`, `kind` (`DataModel`, `ModelMapping` or `Format`),
+  `version`, `publicVersion` (the version chain shown in the ER workspace, for example
+  `43.56.26`), `status` (`Draft`, `Completed`, `Shared`, `Discontinued`), `vendor`,
+  `countryRegionCodes`, and `parent` (the configuration it sits under, with version).
+- `components`: one entry per data model, model mapping, format or format mapping, with
+  `id`, `version`, `name`, `derivedFrom` (the base component, if derived) and `hasDelta`.
+  A data model lists its `roots`. A model mapping gives its `model` and `direction`
+  (`ToModel`, or `ToDestination` for import). A format gives its `fileTypes` (`XML`,
+  `Text`, `Excel`, `Word`, `JSON`, `PDF`: the files it makes, or the file it reads when
+  `import` is true). A format mapping gives the
+  `format` it binds.
+
+Facts to remember when you explain the output:
+
+- `parent` places the configuration in the configuration tree (usually a format under
+  its data model). Only `derivedFrom` on a component means that it is derived from a
+  base component.
+- A file holds only its own components. The data model of a format is in the parent's
+  file.
+- Error codes: `MISSING_ARGUMENT`, `FILE_NOT_FOUND`, `INVALID_XML`,
+  `NOT_ER_CONFIGURATION`.
 
 ## Not yet possible
 
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
-- Read one exported ER configuration and report its name, type and version.
 - Decompile a configuration into a readable tree of models, mappings, formats,
   bindings and formulas.
 - Search (for example, where a field is bound, or which formulas use a data source).

@@ -24,7 +24,8 @@ public partial class SkillTests
     }
 
     // Matches a table row such as: | `d365fo-er version` | Show the CLI version. |
-    [GeneratedRegex(@"^\|\s*`d365fo-er (?<name>[\w-]+)`\s*\|", RegexOptions.Multiline)]
+    // or, with arguments:           | `d365fo-er info <file>` | ... |
+    [GeneratedRegex(@"^\|\s*`d365fo-er (?<name>[\w-]+)[^`]*`\s*\|", RegexOptions.Multiline)]
     private static partial Regex CommandRow();
 
     private static string[] SkillCommands()

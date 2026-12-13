@@ -154,6 +154,8 @@ elements inside it:
   each `ERTextFormatFileComponent` (text/XML/JSON) or `ERTextFormatExcelFileComponent`
   (Excel/Word) makes one file. One format can make several files of different types: BACS
   (UK) makes a text payment file and an Excel control report in one ZIP.
+- 91 formats (mostly import formats) have no file component: their XML, JSON or text
+  elements sit directly under `Root`. **Confirmed.**
 - Every element has its own `ID.` GUID. Bindings point at elements by this GUID.
 - `Multiplicity` on elements: 1 exactly one, 10 zero or one, 20 one or many, 200 zero or
   many. **Confirmed** from the engine.

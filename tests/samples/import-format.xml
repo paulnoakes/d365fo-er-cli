@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-made sample for tests. Not a Microsoft configuration. -->
+<ERSolutionVersion Number="1" PublicVersionNumber="3.1" VersionStatus="1">
+  <Solution>
+    <ERSolution ID.="{e5000000-0000-4000-8000-000000000001}" Base="{A1000000-0000-4000-8000-000000000001},3" Name="Sample bank statement import">
+      <Contents.>
+        <Ref. ID.="{E5000000-0000-4000-8000-000000000002}" />
+      </Contents.>
+    </ERSolution>
+  </Solution>
+  <Contents.>
+    <ERFormatVersion ID.="{E5000000-0000-4000-8000-000000000002},1" Number="1">
+      <Format>
+        <ERTextFormat ID.="{E5000000-0000-4000-8000-000000000002}" DataImportSupport="1" Name="Sample bank statement import">
+          <Root>
+            <ERTextFormatXMLElement ID.="{e5000000-0000-4000-8000-0000000000f1}" Name="Statement">
+              <Contents.>
+                <ERTextFormatString ID.="{e5000000-0000-4000-8000-0000000000f2}" Name="Balance" />
+              </Contents.>
+            </ERTextFormatXMLElement>
+          </Root>
+        </ERTextFormat>
+      </Format>
+    </ERFormatVersion>
+  </Contents.>
+</ERSolutionVersion>

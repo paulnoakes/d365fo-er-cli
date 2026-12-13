@@ -16,6 +16,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Hand-made ER samples (no Microsoft content), copied next to the test assembly. -->
+  <ItemGroup>
+    <None Include="..\samples\**\*.xml" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\D365FO.Er.Cli\D365FO.Er.Cli.csproj" />
   </ItemGroup>
