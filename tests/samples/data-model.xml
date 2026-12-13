@@ -6,6 +6,15 @@
       <Vendor>
         <ERVendor Name="d365fo-er-cli tests" Url="https://example.com" />
       </Vendor>
+      <Labels>
+        <ERClassList>
+          <Contents.>
+            <ERLabel LabelId="LineAmount" LabelValue="Line amount" LanguageId="en-us" />
+            <ERLabel LabelId="LineAmount" LabelValue="Zeilenbetrag" LanguageId="de" />
+            <ERLabel LabelId="Open" LabelValue="Open" LanguageId="en-us" />
+          </Contents.>
+        </ERClassList>
+      </Labels>
       <Contents.>
         <Ref. ID.="{A1000000-0000-4000-8000-000000000002}" />
       </Contents.>
@@ -24,11 +33,16 @@
             </ERDataContainerDescriptor>
             <ERDataContainerDescriptor ID.="Line" Name="Line">
               <Contents.>
-                <ERDataContainerDescriptorItem Name="Amount" Type="5" />
+                <ERDataContainerDescriptorItem Label="@GER_LABEL:LineAmount" Name="Amount" Type="5" />
                 <ERDataContainerDescriptorItem Name="Status" Type="9" TypeDescriptor="LineStatus" />
               </Contents.>
             </ERDataContainerDescriptor>
-            <ERDataContainerDescriptor ID.="LineStatus" IsEnum="1" Name="LineStatus" />
+            <ERDataContainerDescriptor ID.="LineStatus" IsEnum="1" Name="LineStatus">
+              <Contents.>
+                <ERDataContainerDescriptorItem Label="@GER_LABEL:Open" Name="Open" />
+                <ERDataContainerDescriptorItem Name="Closed" />
+              </Contents.>
+            </ERDataContainerDescriptor>
             <ERDataContainerDescriptor ID.="Import" IsRoot="1" Name="Import" />
           </Contents.>
         </ERDataModel>

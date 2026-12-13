@@ -31,8 +31,11 @@ public sealed record ScanResult(
 /// </summary>
 public sealed partial class ConfigurationIndex : IDisposable
 {
-    /// <summary>Bump when the schema changes; an older index is then rebuilt on the next scan.</summary>
-    private const int SchemaVersion = 2;
+    /// <summary>
+    /// Bump when the schema or what the readers take from a file changes: an older index is
+    /// then rebuilt when it is opened. 3: ERExcelPictureComponent elements.
+    /// </summary>
+    private const int SchemaVersion = 3;
 
     /// <summary>At most this many problems are returned by a scan.</summary>
     private const int MaxProblems = 25;

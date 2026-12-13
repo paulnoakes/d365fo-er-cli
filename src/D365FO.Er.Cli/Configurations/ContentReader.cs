@@ -61,6 +61,9 @@ public static partial class ContentReader
         ["11"] = "Record list", ["13"] = "Container", ["14"] = "DateTime",
     };
 
+    /// <summary>The name of an ERDataContainerDescriptorItem/@Type code: 6 → String.</summary>
+    internal static string? TypeName(string? type) => type is null ? null : TypeNames.GetValueOrDefault(type, type);
+
     // The handler attribute that names what a data source uses.
     private static readonly string[] TargetAttributes =
         ["Table", "ClassName", "EnumName", "ExtendedDataTypeName", "ModelEnumName", "FormatEnum", "ListToGroup",
@@ -234,7 +237,7 @@ public static partial class ContentReader
                 return;
             }
 
-            if (_rootDepth >= 0 && name.StartsWith("ERTextFormat", StringComparison.OrdinalIgnoreCase) && reader.GetAttribute("ID.") is { } id)
+            if (_rootDepth >= 0 && IsFormatElement(name) && reader.GetAttribute("ID.") is { } id)
             {
                 OnFormatElement(reader, name, id, depth);
             }
@@ -242,7 +245,7 @@ public static partial class ContentReader
 
         private void OnFormatElement(XmlReader reader, string name, string id, int depth)
         {
-            var kind = name["ERTextFormat".Length..];
+            var kind = FormatElementKind(name);
             var elementName = reader.GetAttribute("Name")
                 ?? reader.GetAttribute("ExcelRange")
                 ?? reader.GetAttribute("ExcelSheetName");
@@ -342,7 +345,18 @@ public static partial class ContentReader
         }
     }
 
-    private static string HandlerKind(string handler)
+    /// <summary>
+    /// A format element under Root: ERTextFormat… elements, and ERExcelPictureComponent
+    /// (an image in an Excel or Word template), the only other kind in the Microsoft package.
+    /// </summary>
+    internal static bool IsFormatElement(string name) => name.StartsWith("ER", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>ERTextFormatXMLElement → XMLElement; ERExcelPictureComponent → ExcelPictureComponent.</summary>
+    internal static string FormatElementKind(string name) =>
+        name.StartsWith("ERTextFormat", StringComparison.OrdinalIgnoreCase) ? name["ERTextFormat".Length..] : name[2..];
+
+    /// <summary>A data source handler element name without "ER" and "DataSourceHandler": Table, Class, ...</summary>
+    internal static string HandlerKind(string handler)
     {
         var kind = handler.StartsWith("ER", StringComparison.OrdinalIgnoreCase) ? handler[2..] : handler;
         foreach (var suffix in new[] { "DataSourceHandler", "DatasourceHandler", "Datasource", "DataSource" })

@@ -27,6 +27,8 @@ public static class CliApp
     [
         ("info", "d365fo-er info <file>",
             "Read one exported ER configuration and report its name, kind, version, parent and components."),
+        ("decompile", "d365fo-er decompile <file> [--component <kind|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]",
+            "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
         ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
             "Keep the configuration index: a catalogue of the ER exports in the folders you add."),
         ("search", "d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id|name>] [--limit <n>]",
@@ -58,6 +60,7 @@ public static class CliApp
         return command switch
         {
             "info" => Info(rest),
+            "decompile" => Decompile(rest, context),
             "index" => IndexCommand(rest, context),
             "search" => Search(rest, context),
             "show" => Show(rest, context),
@@ -85,6 +88,41 @@ public static class CliApp
         catch (ConfigurationReadException ex)
         {
             return Envelope.Failure("info", ex.Code, ex.Message);
+        }
+    }
+
+    private static Envelope Decompile(Arguments args, CliContext context)
+    {
+        if (args.Positional.Count < 1 || string.IsNullOrWhiteSpace(args.Positional[0]))
+        {
+            return Envelope.Failure("decompile", "MISSING_ARGUMENT",
+                "Give the path of an exported ER configuration file: d365fo-er decompile <file>");
+        }
+
+        var maxNodes = args.IntOption("max-nodes", 2000);
+        var depth = args.IntOption("depth", int.MaxValue);
+        if (maxNodes is null || depth is null)
+        {
+            return Envelope.Failure("decompile", "INVALID_ARGUMENT", "--depth and --max-nodes must be whole numbers greater than 0.");
+        }
+
+        // The index, if there is one, gives the files of parent configurations (for their labels).
+        using var index = ConfigurationIndex.Open(context.Index, create: false);
+        var options = new DecompileOptions(
+            Language: args.Option("language") ?? "en-us",
+            Component: args.Option("component"),
+            Path: args.Option("path"),
+            Depth: depth == int.MaxValue ? null : depth,
+            MaxNodes: maxNodes.Value,
+            ParentFile: index is null ? null : index.FileOf);
+
+        try
+        {
+            return Envelope.Success("decompile", Decompiler.Decompile(args.Positional[0], options));
+        }
+        catch (ConfigurationReadException ex)
+        {
+            return Envelope.Failure("decompile", ex.Code, ex.Message);
         }
     }
 
