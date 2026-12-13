@@ -1,8 +1,19 @@
 using System.Reflection;
 using D365FO.Er.Cli.Configurations;
+using D365FO.Er.Cli.Index;
 using D365FO.Er.Cli.Tools;
 
 namespace D365FO.Er.Cli;
+
+/// <summary>What the commands use from outside. Tests replace these; null means the real thing.</summary>
+/// <param name="Tools">Runs external tools (d365fo).</param>
+/// <param name="IndexPath">The configuration index file.</param>
+public sealed record CliContext(IToolRunner? Tools = null, string? IndexPath = null)
+{
+    public IToolRunner ToolRunner => Tools ?? new ProcessToolRunner();
+
+    public string Index => IndexPath ?? ConfigurationIndex.DefaultPath();
+}
 
 /// <summary>
 /// Turns command-line arguments into an <see cref="Envelope"/>.
@@ -16,23 +27,39 @@ public static class CliApp
     [
         ("info", "d365fo-er info <file>",
             "Read one exported ER configuration and report its name, kind, version, parent and components."),
+        ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
+            "Keep the configuration index: a catalogue of the ER exports in the folders you add."),
+        ("search", "d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id|name>] [--limit <n>]",
+            "Find configurations in the index by name, description, ID, kind, country or parent."),
+        ("show", "d365fo-er show <id|name> [--version <n>]",
+            "Show one configuration from the index: its versions, parent chain, children, and components with their data model and base resolved."),
         ("doctor", "d365fo-er doctor",
-            "Check the setup: this CLI, and d365fo-cli (installed, its version, and 'd365fo doctor')."),
+            "Check the setup: this CLI, d365fo-cli (installed, its version, and 'd365fo doctor'), and the configuration index."),
         ("version", "d365fo-er version", "Show the CLI version."),
         ("help", "d365fo-er help", "Show this list of commands."),
     ];
 
-    /// <param name="tools">Runs external tools (d365fo). Tests pass a fake; null runs real processes.</param>
-    public static Envelope Run(string[] args, IToolRunner? tools = null)
+    /// <summary>Runs a command with a fake tool runner (used by tests).</summary>
+    public static Envelope Run(string[] args, IToolRunner tools) => Run(args, new CliContext(Tools: tools));
+
+    public static Envelope Run(string[] args, CliContext? context = null)
     {
-        // For now we read the first argument by hand; a proper command-line
-        // parser comes in when there are enough commands to need one.
+        context ??= new CliContext();
         var command = args.Length > 0 ? args[0] : "help";
+        var rest = Arguments.Parse(args.Skip(1));
+
+        if (rest.Problems.Count > 0)
+        {
+            return Envelope.Failure(command, "INVALID_ARGUMENT", string.Join(" ", rest.Problems));
+        }
 
         return command switch
         {
-            "info" => Info(args),
-            "doctor" => Doctor.Run(CliVersion(), tools ?? new ProcessToolRunner()),
+            "info" => Info(rest),
+            "index" => IndexCommand(rest, context),
+            "search" => Search(rest, context),
+            "show" => Show(rest, context),
+            "doctor" => Doctor.Run(CliVersion(), context.ToolRunner, context.Index),
             "version" or "--version" => Version(),
             "help" or "--help" or "-h" => Help(),
             _ => Envelope.Failure(command, "UNKNOWN_COMMAND",
@@ -40,9 +67,9 @@ public static class CliApp
         };
     }
 
-    private static Envelope Info(string[] args)
+    private static Envelope Info(Arguments args)
     {
-        if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+        if (args.Positional.Count < 1 || string.IsNullOrWhiteSpace(args.Positional[0]))
         {
             return Envelope.Failure("info", "MISSING_ARGUMENT",
                 "Give the path of an exported ER configuration file: d365fo-er info <file>");
@@ -50,13 +77,128 @@ public static class CliApp
 
         try
         {
-            return Envelope.Success("info", ConfigurationReader.Read(args[1]));
+            return Envelope.Success("info", ConfigurationReader.Read(args.Positional[0]));
         }
         catch (ConfigurationReadException ex)
         {
             return Envelope.Failure("info", ex.Code, ex.Message);
         }
     }
+
+    private static Envelope IndexCommand(Arguments args, CliContext context)
+    {
+        var sub = args.Positional.Count > 0 ? args.Positional[0] : "";
+        var name = $"index {sub}".Trim();
+        var folder = args.Positional.Count > 1 ? args.Positional[1] : null;
+
+        switch (sub)
+        {
+            case "add":
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    return Envelope.Failure(name, "MISSING_ARGUMENT", "Give a folder: d365fo-er index add <folder>");
+                }
+
+                if (!Directory.Exists(folder))
+                {
+                    return Envelope.Failure(name, "FOLDER_NOT_FOUND", $"Folder '{folder}' does not exist.");
+                }
+
+                using (var index = ConfigurationIndex.Open(context.Index, create: true)!)
+                {
+                    return Envelope.Success(name, index.AddFolder(folder));
+                }
+
+            case "refresh":
+                using (var index = ConfigurationIndex.Open(context.Index, create: false))
+                {
+                    return index is null
+                        ? NoIndex(name, context)
+                        : Envelope.Success(name, index.Refresh());
+                }
+
+            case "status":
+                using (var index = ConfigurationIndex.Open(context.Index, create: false))
+                {
+                    return Envelope.Success(name, index?.Status() ?? new { indexPath = context.Index, exists = false });
+                }
+
+            case "remove":
+                if (string.IsNullOrWhiteSpace(folder))
+                {
+                    return Envelope.Failure(name, "MISSING_ARGUMENT", "Give a folder: d365fo-er index remove <folder>");
+                }
+
+                using (var index = ConfigurationIndex.Open(context.Index, create: false))
+                {
+                    if (index is null)
+                    {
+                        return NoIndex(name, context);
+                    }
+
+                    return index.RemoveFolder(folder)
+                        ? Envelope.Success(name, new { removed = ConfigurationIndex.NormalizeFolder(folder) })
+                        : Envelope.Failure(name, "FOLDER_NOT_IN_INDEX",
+                            $"Folder '{ConfigurationIndex.NormalizeFolder(folder)}' is not in the index. Run 'd365fo-er index status' to see the folders.");
+                }
+
+            default:
+                return Envelope.Failure(name, sub == "" ? "MISSING_ARGUMENT" : "UNKNOWN_COMMAND",
+                    "Use: d365fo-er index add <folder> | refresh | status | remove <folder>");
+        }
+    }
+
+    private static Envelope Search(Arguments args, CliContext context)
+    {
+        var limit = args.IntOption("limit", 50);
+        if (limit is null)
+        {
+            return Envelope.Failure("search", "INVALID_ARGUMENT", "--limit must be a whole number greater than 0.");
+        }
+
+        return WithIndex("search", context, index => index.Search(
+            args.Positional.Count > 0 ? string.Join(' ', args.Positional) : null,
+            args.Option("kind"), args.Option("country"), args.Option("parent"), limit.Value));
+    }
+
+    private static Envelope Show(Arguments args, CliContext context)
+    {
+        if (args.Positional.Count == 0)
+        {
+            return Envelope.Failure("show", "MISSING_ARGUMENT", "Give a configuration ID or name: d365fo-er show <id|name>");
+        }
+
+        var version = args.Option("version");
+        if (version is not null && !int.TryParse(version, out _))
+        {
+            return Envelope.Failure("show", "INVALID_ARGUMENT", "--version must be a whole number.");
+        }
+
+        return WithIndex("show", context, index => index.Show(
+            string.Join(' ', args.Positional), version is null ? null : int.Parse(version)));
+    }
+
+    private static Envelope WithIndex(string command, CliContext context, Func<ConfigurationIndex, object> query)
+    {
+        using var index = ConfigurationIndex.Open(context.Index, create: false);
+        if (index is null)
+        {
+            return NoIndex(command, context);
+        }
+
+        try
+        {
+            return Envelope.Success(command, query(index));
+        }
+        catch (IndexQueryException ex)
+        {
+            return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
+        }
+    }
+
+    private static Envelope NoIndex(string command, CliContext context) =>
+        Envelope.Failure(command, "INDEX_NOT_FOUND",
+            $"There is no configuration index at '{context.Index}'. Run 'd365fo-er index add <folder>' first.");
 
     private static string CliVersion() => typeof(CliApp).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
