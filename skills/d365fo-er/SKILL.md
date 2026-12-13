@@ -90,6 +90,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
+| `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration from the index: versions, parent chain, children, and components with their data model and base resolved. |
@@ -154,6 +155,40 @@ a configuration.
 - Error codes: `FILE_NOT_FOUND`, `INVALID_XML`, `NOT_ER_CONFIGURATION`, `PATH_NOT_FOUND`,
   `COMPONENT_NOT_FOUND`, `INVALID_ARGUMENT`.
 
+### Checking a configuration with `validate`
+
+Run `validate` before you import a configuration, and after you change one. It reads one
+file and reports `issues`, each with `severity`, `code`, `component`, `path` and
+`message`. `valid` is false when there is an error. `checks` says which checks ran.
+
+- **References (needs the index):** the parent configuration, the data model of a model
+  mapping, the format of a format mapping, and the base of a derived component. The file
+  must be indexed (`REFERENCE_NOT_INDEXED`), with the version that is named
+  (`VERSION_NOT_INDEXED`). Both are warnings: the referenced file is only missing from
+  the index. Without an index, these checks are skipped.
+- **Bindings (errors):** each model mapping binding must name a field path of its data
+  model (`MODEL_PATH_NOT_FOUND`, `MODEL_ROOT_NOT_FOUND`), and each format mapping binding
+  an element of its format (`BINDING_TARGET_MISSING`). Paths are checked against the
+  model version that the mapping names, its newest indexed version, and the base of a
+  derived model, because ER runs a mapping with later model versions.
+- **Data sources:** a parent that does not exist is an error
+  (`DATA_SOURCE_PARENT_MISSING`); two data sources with the same path are a warning
+  (`DUPLICATE_DATA_SOURCE`).
+- **Formulas (warnings):** the first name of each path in a formula must be a data
+  source, a parameter of the calculated field, or a data source next to it
+  (`FORMULA_NAME_NOT_FOUND`). The check reads names only; it does not parse types.
+- **AOT names (warnings, through d365fo):** tables, views, data entities, maps, classes,
+  enums and EDTs that data sources and import destinations use
+  (`AOT_NAME_NOT_FOUND`). Case is ignored. X++ kernel types (`NoYes`, `RecId`,
+  `Common`, `xSession` ...) are accepted. Use `--aot off` to skip, for example on a
+  machine with no D365FO index. `AOT_NAME_NOT_CHECKED` (info) means d365fo could not
+  answer.
+- In Microsoft's 2,698 published files, `validate` finds errors in 2 files (12 stale model
+  bindings) and 81 formula warnings. So a warning is a thing to look at, not proof
+  of a fault.
+- Error codes of the command: `FILE_NOT_FOUND`, `INVALID_XML`, `NOT_ER_CONFIGURATION`,
+  `MISSING_ARGUMENT`, `INVALID_ARGUMENT`.
+
 ### The configuration index: `index`, `search` and `show`
 
 `info` reads one file. A file holds only its own components, so to see a format's data
@@ -207,7 +242,6 @@ Use it to find real examples before you plan a new model, mapping or format.
 
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
-- Validate references, versions and bindings before import.
 - Scaffold new data models, mappings and formats.
 
 Until those commands exist, tell the user that ER configurations must be built and

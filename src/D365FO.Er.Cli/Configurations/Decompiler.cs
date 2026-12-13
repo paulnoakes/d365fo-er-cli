@@ -23,7 +23,7 @@ public sealed record DecompileOptions(
 /// </summary>
 public static class Decompiler
 {
-    private static readonly XmlReaderSettings Settings = new()
+    internal static readonly XmlReaderSettings Settings = new()
     {
         DtdProcessing = DtdProcessing.Prohibit,
         XmlResolver = null,
@@ -56,16 +56,7 @@ public static class Decompiler
     public static object Decompile(string path, DecompileOptions options)
     {
         var info = ConfigurationReader.Read(path);
-        XElement root;
-        try
-        {
-            using var reader = XmlReader.Create(path, Settings);
-            root = LoadLight(reader);
-        }
-        catch (XmlException ex)
-        {
-            throw new ConfigurationReadException("INVALID_XML", $"File '{path}' is not valid XML: {ex.Message}");
-        }
+        var root = LoadLight(path);
 
         var labels = Labels(root, options.Language);
         var labelSources = ParentLabels(info, labels, options);
@@ -666,11 +657,25 @@ public static class Decompiler
 
     // ------------------------------------------------------------------ XML helpers
 
+    /// <summary>Loads a configuration file with <see cref="LoadLight(XmlReader)"/>.</summary>
+    internal static XElement LoadLight(string path)
+    {
+        try
+        {
+            using var reader = XmlReader.Create(path, Settings);
+            return LoadLight(reader);
+        }
+        catch (XmlException ex)
+        {
+            throw new ConfigurationReadException("INVALID_XML", $"File '{path}' is not valid XML: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// Loads the elements and attributes only. Formula trees (Expression) and text, such
     /// as embedded templates, are skipped: they can be most of a 30 MB file.
     /// </summary>
-    private static XElement LoadLight(XmlReader reader)
+    internal static XElement LoadLight(XmlReader reader)
     {
         reader.MoveToContent();
         var root = new XElement(reader.LocalName);
@@ -763,7 +768,7 @@ public static class Decompiler
     }
 
     /// <summary>The validation rules of a binding: [{condition, message}], or null.</summary>
-    private static List<object>? Rules(XElement binding)
+    internal static List<object>? Rules(XElement binding)
     {
         var rules = Child(binding, "ValidationRules")?.Elements()
             .Select(r => (object)new { condition = r.Attribute("condition")?.Value, message = r.Attribute("message")?.Value })
@@ -784,23 +789,23 @@ public static class Decompiler
         }
     }
 
-    private static string? Attr(XElement? e, string name) =>
+    internal static string? Attr(XElement? e, string name) =>
         e?.Attribute(XmlConvert.EncodeLocalName(name))?.Value;
 
-    private static bool Is(XElement e, string name) => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase);
+    internal static bool Is(XElement e, string name) => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase);
 
-    private static XElement? Child(XElement? e, string name) =>
+    internal static XElement? Child(XElement? e, string name) =>
         e?.Elements().FirstOrDefault(c => Is(c, name));
 
     // Inner components never hold a Delta (it is next to them), so all descendants count.
-    private static IEnumerable<XElement> Descendants(XElement e, string name) =>
+    internal static IEnumerable<XElement> Descendants(XElement e, string name) =>
         e.Descendants().Where(d => Is(d, name));
 
     /// <summary>The inner element of a component version: Version/Model|Mapping|Format/inner.</summary>
-    private static XElement? Inner(XElement version) =>
+    internal static XElement? Inner(XElement version) =>
         version.Elements().FirstOrDefault(e => !Is(e, "Delta"))?.Elements().FirstOrDefault();
 
-    private static string? Ref(string? value)
+    internal static string? Ref(string? value)
     {
         if (string.IsNullOrEmpty(value))
         {

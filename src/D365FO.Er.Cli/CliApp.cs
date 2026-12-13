@@ -2,6 +2,7 @@ using System.Reflection;
 using D365FO.Er.Cli.Configurations;
 using D365FO.Er.Cli.Index;
 using D365FO.Er.Cli.Tools;
+using D365FO.Er.Cli.Validation;
 
 namespace D365FO.Er.Cli;
 
@@ -29,6 +30,8 @@ public static class CliApp
             "Read one exported ER configuration and report its name, kind, version, parent and components."),
         ("decompile", "d365fo-er decompile <file> [--component <kind|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]",
             "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
+        ("validate", "d365fo-er validate <file> [--aot on|off] [--max-issues <n>]",
+            "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
         ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
             "Keep the configuration index: a catalogue of the ER exports in the folders you add."),
         ("search", "d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id|name>] [--limit <n>]",
@@ -61,6 +64,7 @@ public static class CliApp
         {
             "info" => Info(rest),
             "decompile" => Decompile(rest, context),
+            "validate" => Validate(rest, context),
             "index" => IndexCommand(rest, context),
             "search" => Search(rest, context),
             "show" => Show(rest, context),
@@ -123,6 +127,39 @@ public static class CliApp
         catch (ConfigurationReadException ex)
         {
             return Envelope.Failure("decompile", ex.Code, ex.Message);
+        }
+    }
+
+    private static Envelope Validate(Arguments args, CliContext context)
+    {
+        if (args.Positional.Count < 1 || string.IsNullOrWhiteSpace(args.Positional[0]))
+        {
+            return Envelope.Failure("validate", "MISSING_ARGUMENT",
+                "Give the path of an exported ER configuration file: d365fo-er validate <file>");
+        }
+
+        var maxIssues = args.IntOption("max-issues", 500);
+        if (maxIssues is null)
+        {
+            return Envelope.Failure("validate", "INVALID_ARGUMENT", "--max-issues must be a whole number greater than 0.");
+        }
+
+        var aot = args.Option("aot") ?? "on";
+        if (aot is not ("on" or "off"))
+        {
+            return Envelope.Failure("validate", "INVALID_ARGUMENT", "--aot must be 'on' or 'off'.");
+        }
+
+        // The index, if there is one, gives the files of referenced configurations.
+        using var index = ConfigurationIndex.Open(context.Index, create: false);
+        var options = new ValidateOptions(index, aot == "on" ? AotLookup.Create(context.ToolRunner) : null, maxIssues.Value);
+        try
+        {
+            return Envelope.Success("validate", Validator.Validate(args.Positional[0], options));
+        }
+        catch (ConfigurationReadException ex)
+        {
+            return Envelope.Failure("validate", ex.Code, ex.Message);
         }
     }
 
