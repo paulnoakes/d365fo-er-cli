@@ -10,11 +10,20 @@ namespace D365FO.Er.Cli;
 /// <summary>What the commands use from outside. Tests replace these; null means the real thing.</summary>
 /// <param name="Tools">Runs external tools (d365fo).</param>
 /// <param name="IndexPath">The configuration index file.</param>
-public sealed record CliContext(IToolRunner? Tools = null, string? IndexPath = null)
+/// <param name="OutputFolderPath">The folder that 'scaffold' writes to when there is no --out.</param>
+/// <param name="WorkingFolder">The folder where the workspace file search starts (the current folder).</param>
+public sealed record CliContext(IToolRunner? Tools = null, string? IndexPath = null, string? OutputFolderPath = null, string? WorkingFolder = null)
 {
     public IToolRunner ToolRunner => Tools ?? new ProcessToolRunner();
 
     public string Index => IndexPath ?? ConfigurationIndex.DefaultPath();
+
+    /// <summary>Where 'scaffold' writes when there is no --out (see <see cref="Workspace.ResolveOutput"/>).</summary>
+    /// <exception cref="WorkspaceException">The workspace file cannot be used.</exception>
+    public OutputFolderSetting Output() => OutputFolderPath is not null
+        ? new OutputFolderSetting(Path.GetFullPath(OutputFolderPath), "context")
+        : Workspace.ResolveOutput(Environment.GetEnvironmentVariable(Workspace.OutputFolderVariable),
+            WorkingFolder ?? Directory.GetCurrentDirectory());
 }
 
 /// <summary>
@@ -73,7 +82,7 @@ public static class CliApp
             "search" => Search(rest, context),
             "show" => Show(rest, context),
             "find" => Find(rest, context),
-            "doctor" => Doctor.Run(CliVersion(), context.ToolRunner, context.Index),
+            "doctor" => Doctor.Run(CliVersion(), context.ToolRunner, context.Index, context.Output),
             "version" or "--version" => Version(),
             "help" or "--help" or "-h" => Help(),
             _ => Envelope.Failure(command, "UNKNOWN_COMMAND",
@@ -191,8 +200,26 @@ public static class CliApp
             return Envelope.Failure(command, "INVALID_ARGUMENT", "--status must be 'completed' or 'draft'.");
         }
 
+        // Without --out, write to the output folder (D365FO_ER_OUT or the workspace file).
+        // The end separator marks it as a folder, so that it is created when it does not exist.
+        var output = args.Option("out");
+        if (output is null)
+        {
+            try
+            {
+                if (context.Output().Folder is { } folder)
+                {
+                    output = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+                }
+            }
+            catch (WorkspaceException ex)
+            {
+                return Envelope.Failure(command, "INVALID_WORKSPACE", ex.Message);
+            }
+        }
+
         var options = new ScaffoldOptions(name.Trim(), provider.Trim(), args.Option("provider-url"), args.Option("description"),
-            args.Option("country"), status, args.Option("out"), args.Option("language") ?? "en-us");
+            args.Option("country"), status, output, args.Option("language") ?? "en-us");
 
         try
         {
