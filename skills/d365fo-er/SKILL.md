@@ -198,8 +198,17 @@ existing file. Every subcommand needs `--name` and `--provider`. Ask the user fo
 name of their **active ER configuration provider**: they can edit only configurations of
 that provider. Options for all subcommands: `--provider-url`, `--description`,
 `--country <codes>`, `--status completed|draft` (default `completed`), `--out <file|folder>`
-(default: the current folder, file name `<name> <GUID>,1.xml`; an existing file is
-never overwritten), `--language` (of labels, default `en-us`).
+(default: the output folder, see below; file name `<name> <GUID>,1.xml`; an existing
+file is never overwritten), `--language` (of labels, default `en-us`).
+
+**Output folder.** Without `--out`, `scaffold` writes to the first of these: the
+`D365FO_ER_OUT` environment variable; the `output` of the workspace file
+`.d365fo-er.json`, found in the current folder or the nearest parent folder (a relative
+path is relative to the file's folder); the current folder. The folder is created if it
+does not exist. Each workspace (for example each customer's repository) can have its own
+file, `{ "output": "er" }`, so run `scaffold` from inside the workspace. `doctor` shows
+the folder and where it comes from in its `output` check; a broken workspace file gives
+`INVALID_WORKSPACE`.
 
 | Subcommand | What it writes |
 |---|---|
@@ -244,7 +253,7 @@ never overwritten), `--language` (of labels, default `en-us`).
 - Import with status `completed` is what Microsoft's files use. Whether ER imports a
   `draft` version is not proven yet.
 - Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
-  `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
+  `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
   `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`.
 
 ### The configuration index: `index`, `search` and `show`

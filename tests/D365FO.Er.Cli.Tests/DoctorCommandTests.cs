@@ -39,8 +39,9 @@ public class DoctorCommandTests
     // An index path that does not exist, so the tests do not see the machine's index.
     private static string NoIndex => Path.Combine(Path.GetTempPath(), "d365fo-er-tests", Guid.NewGuid().ToString("N"), "index.sqlite");
 
-    private static JsonElement Doctor(IToolRunner tools, string? indexPath = null) =>
-        JsonDocument.Parse(CliApp.Run(["doctor"], new CliContext(tools, indexPath ?? NoIndex)).ToJson()).RootElement;
+    // The output folder is a folder that exists, so the tests do not see D365FO_ER_OUT.
+    private static JsonElement Doctor(IToolRunner tools, string? indexPath = null, string? outputFolder = null) =>
+        JsonDocument.Parse(CliApp.Run(["doctor"], new CliContext(tools, indexPath ?? NoIndex, outputFolder ?? Path.GetTempPath())).ToJson()).RootElement;
 
     /// <summary>Makes an index of the samples, so the index check passes.</summary>
     private static string SampleIndex()
@@ -149,5 +150,65 @@ public class DoctorCommandTests
 
         Assert.False(json.GetProperty("ok").GetBoolean());
         Assert.Contains("did not finish", Check(json, "d365fo.doctor").GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public void Output_check_names_the_folder_that_scaffold_writes_to()
+    {
+        var folder = Path.GetTempPath();
+        var check = Check(Doctor(Healthy(), SampleIndex(), folder), "output");
+
+        Assert.Equal("ok", check.GetProperty("severity").GetString());
+        Assert.Contains(folder, check.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public void Output_folder_that_does_not_exist_is_a_warning_not_an_error()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "d365fo-er-tests", Guid.NewGuid().ToString("N"), "out");
+        var json = Doctor(Healthy(), SampleIndex(), folder);
+        var check = Check(json, "output");
+
+        Assert.True(json.GetProperty("data").GetProperty("healthy").GetBoolean());
+        Assert.True(json.GetProperty("data").GetProperty("hasWarnings").GetBoolean());
+        Assert.Equal("warning", check.GetProperty("severity").GetString());
+        Assert.Contains("D365FO_ER_OUT", check.GetProperty("fix").GetString());
+    }
+
+    [Fact]
+    public void Output_check_without_a_folder_says_the_current_folder()
+    {
+        var envelope = D365FO.Er.Cli.Doctor.Run("1.0.0", Healthy(), NoIndex, () => new OutputFolderSetting(null, "default"));
+        var check = Check(JsonDocument.Parse(envelope.ToJson()).RootElement, "output");
+
+        Assert.Equal("ok", check.GetProperty("severity").GetString());
+        Assert.Contains("current folder", check.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public void Output_check_names_the_workspace_file()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "d365fo-er-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "er"));
+        File.WriteAllText(Path.Combine(root, Workspace.FileName), """{ "output": "er" }""");
+
+        var envelope = D365FO.Er.Cli.Doctor.Run("1.0.0", Healthy(), NoIndex, () => Workspace.ResolveOutput(null, root));
+        var detail = Check(JsonDocument.Parse(envelope.ToJson()).RootElement, "output").GetProperty("detail").GetString();
+
+        Assert.Contains(Path.Combine(root, "er"), detail);
+        Assert.Contains(Workspace.FileName, detail);
+    }
+
+    [Fact]
+    public void Output_check_fails_for_a_broken_workspace_file()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "d365fo-er-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, Workspace.FileName), "{ output: ");
+
+        var json = JsonDocument.Parse(D365FO.Er.Cli.Doctor.Run("1.0.0", Healthy(), NoIndex, () => Workspace.ResolveOutput(null, root)).ToJson()).RootElement;
+
+        Assert.False(json.GetProperty("ok").GetBoolean());
+        Assert.Equal("error", Check(json, "output").GetProperty("severity").GetString());
     }
 }

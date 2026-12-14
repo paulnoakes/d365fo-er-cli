@@ -337,4 +337,60 @@ public sealed class ScaffoldCommandTests : IDisposable
     [InlineData("Amount", "Amount")]
     public void XmlName_makes_valid_names(string name, string expected) =>
         Assert.Equal(expected, Scaffolder.XmlName(name));
+
+    [Fact]
+    public void Without_out_scaffold_writes_to_the_output_folder_and_creates_it()
+    {
+        var folder = Path.Combine(_root, "configured", "er");
+        var context = _noIndex with { OutputFolderPath = folder };
+
+        var json = Run(context, "scaffold", "model", "--name", "Output test", "--provider", "Test provider");
+
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        var file = json.GetProperty("data").GetProperty("file").GetString()!;
+        Assert.Equal(Path.GetFullPath(folder), Path.GetDirectoryName(file));
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public void Out_wins_over_the_output_folder()
+    {
+        var context = _noIndex with { OutputFolderPath = Path.Combine(_root, "not-used") };
+
+        var json = Run(context, "scaffold", "model", "--name", "Out test", "--provider", "Test provider", "--out", _out + Path.DirectorySeparatorChar);
+
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        Assert.Equal(_out, Path.GetDirectoryName(json.GetProperty("data").GetProperty("file").GetString()));
+        Assert.False(Directory.Exists(Path.Combine(_root, "not-used")));
+    }
+
+    [Fact]
+    public void Without_out_scaffold_writes_to_the_workspace_output_folder()
+    {
+        var workspace = Path.Combine(_root, "customer");
+        var working = Path.Combine(workspace, "src", "deep");
+        Directory.CreateDirectory(working);
+        File.WriteAllText(Path.Combine(workspace, Workspace.FileName), """{ "output": "er" }""");
+        var context = _noIndex with { WorkingFolder = working };
+
+        var json = Run(context, "scaffold", "model", "--name", "Workspace test", "--provider", "Test provider");
+
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        Assert.Equal(Path.Combine(workspace, "er"), Path.GetDirectoryName(json.GetProperty("data").GetProperty("file").GetString()));
+    }
+
+    [Fact]
+    public void A_broken_workspace_file_stops_scaffold()
+    {
+        var workspace = Path.Combine(_root, "broken");
+        Directory.CreateDirectory(workspace);
+        File.WriteAllText(Path.Combine(workspace, Workspace.FileName), """{ "outptu": "er" }""");
+        var context = _noIndex with { WorkingFolder = workspace };
+
+        var json = Run(context, "scaffold", "model", "--name", "Broken", "--provider", "Test provider");
+
+        Assert.False(json.GetProperty("ok").GetBoolean());
+        Assert.Equal("INVALID_WORKSPACE", json.GetProperty("error").GetProperty("code").GetString());
+        Assert.Contains("outptu", json.GetProperty("error").GetProperty("message").GetString());
+    }
 }

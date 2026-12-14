@@ -21,7 +21,7 @@ public static class Doctor
     private const string InstallD365Fo =
         "Install d365fo-cli and build its index: see https://github.com/dynamics365ninja/d365fo-cli. Then run 'd365fo doctor'.";
 
-    public static Envelope Run(string cliVersion, IToolRunner tools, string indexPath)
+    public static Envelope Run(string cliVersion, IToolRunner tools, string indexPath, Func<OutputFolderSetting>? output = null)
     {
         var checks = new List<DoctorCheck>
         {
@@ -43,6 +43,7 @@ public static class Doctor
         }
 
         checks.Add(IndexCheck(indexPath));
+        checks.Add(OutputCheck(output ?? (() => new OutputFolderSetting(null, "default"))));
 
         var healthy = checks.All(c => c.Severity != "error");
         var data = new
@@ -60,6 +61,45 @@ public static class Doctor
         var failed = string.Join(", ", checks.Where(c => c.Severity == "error").Select(c => c.Name));
         return new Envelope(false, "doctor", data,
             new EnvelopeError("SETUP_INCOMPLETE", $"The setup is not complete. Failed checks: {failed}. See data.checks for how to fix them."));
+    }
+
+    /// <summary>
+    /// Where 'scaffold' writes when there is no --out. A folder that does not exist is a
+    /// warning (the first scaffold creates it); a workspace file that cannot be used is an error.
+    /// </summary>
+    private static DoctorCheck OutputCheck(Func<OutputFolderSetting> resolve)
+    {
+        OutputFolderSetting setting;
+        try
+        {
+            setting = resolve();
+        }
+        catch (WorkspaceException ex)
+        {
+            return new DoctorCheck("output", false, "error", ex.Message,
+                $"Correct the file. It holds a JSON object such as {{ \"output\": \"er\" }}; a relative path is relative to the file's folder.");
+        }
+
+        var from = setting.Source switch
+        {
+            "environment" => $" (from {Workspace.OutputFolderVariable}{(setting.WorkspaceFile is null ? "" : $", which wins over '{setting.WorkspaceFile}'")})",
+            "workspace" => $" (from '{setting.WorkspaceFile}')",
+            _ => "",
+        };
+
+        if (setting.Folder is null)
+        {
+            var none = setting.WorkspaceFile is null
+                ? $"There is no {Workspace.FileName} in this folder or a parent folder, and {Workspace.OutputFolderVariable} is not set"
+                : $"'{setting.WorkspaceFile}' sets no output folder, and {Workspace.OutputFolderVariable} is not set";
+            return new DoctorCheck("output", true, "ok", $"{none}: 'scaffold' writes to the current folder when there is no --out.");
+        }
+
+        return Directory.Exists(setting.Folder)
+            ? new DoctorCheck("output", true, "ok", $"'scaffold' writes to '{setting.Folder}'{from} when there is no --out.")
+            : new DoctorCheck("output", true, "warning",
+                $"'scaffold' writes to '{setting.Folder}'{from} when there is no --out, but that folder does not exist.",
+                $"The first 'scaffold' creates it. If the path is wrong, change {Workspace.OutputFolderVariable} or the 'output' in {Workspace.FileName}.");
     }
 
     /// <summary>

@@ -118,6 +118,19 @@ put it somewhere else. Indexing all 2,698 files of Microsoft's "GER Configuratio
 package takes about 30 seconds and makes an index of about 120 MB; a refresh with no
 changes takes less than a second.
 
+`scaffold` writes new configuration files to an output folder. Give each workspace (for
+example each customer's repository) a `.d365fo-er.json` file in its root:
+
+```json
+{ "output": "er" }
+```
+
+The CLI finds the file in the current folder or the nearest parent folder; a relative
+path is relative to the file's folder. `D365FO_ER_OUT` wins over the file for one shell,
+and `--out` wins over both for one command. With none of them, the output folder is the
+current folder. `d365fo-er doctor` shows the folder and where it comes from in its
+`output` check.
+
 To find examples inside the configurations:
 
 ```sh

@@ -19,7 +19,7 @@ public sealed class ScaffoldException(string code, string message) : Exception(m
 /// <param name="Description">The configuration and version description.</param>
 /// <param name="Countries">Country/region codes, comma-separated.</param>
 /// <param name="Status">"completed" or "draft".</param>
-/// <param name="Out">A file or a folder; null means the current folder.</param>
+/// <param name="Out">A file or a folder (a folder ends with a separator when it does not exist yet); null means the current folder.</param>
 /// <param name="Language">The language of labels.</param>
 public sealed record ScaffoldOptions(
     string Name,
