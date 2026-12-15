@@ -91,7 +91,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
-| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one. |
+| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -214,7 +214,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 | Subcommand | What it writes |
 |---|---|
 | `model [--spec <file.json>] [--root <name>]` | A data model. Without `--spec`, one empty root record (`--root`, default `Root`). |
-| `mapping --model <m> [--root <record>]` | A model mapping (to model) for the data model, with no data sources and no bindings. |
+| `mapping --model <m> [--root <record>] [--spec <file.json>] [--aot on\|off]` | A model mapping (to model) for the data model. With `--spec`, its data sources and bindings (see below); without, none. |
 | `format --model <m> [--root <record>] [--type xml\|text\|json] [--file-name <name>]` | A format and its format mapping, with the data model as the `model` data source. |
 | `derive --from <c>` | A configuration under `<c>`, with each of its components derived (`Base`), all content kept, and no changes yet. |
 
@@ -239,6 +239,46 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   `guid`, `container`, `enum`, `record`, `list` (a record list). `enum`, `record` and
   `list` need `of`. A `label` becomes an ER label in `--language`. Names cannot hold
   `/ \ . ' "`.
+- **A mapping spec** gives the data sources and the bindings of `scaffold mapping`:
+
+  ```json
+  { "datasources": [
+      { "name": "ReportDataProvider", "object": "SalesConfirmDP", "rdp": true },
+      { "name": "Enums", "container": true },
+      { "name": "NoYes", "parent": "Enums", "enum": "NoYes" },
+      { "name": "CompanyInfo", "table": "CompanyInfo" },
+      { "name": "$Header", "formula": "FIRSTORNULL(ReportDataProvider.getSalesConfirmHeaderTmp)" },
+      { "name": "$ByItem", "groupBy": "$Lines", "fields": [ "ItemId" ],
+        "aggregations": [ { "name": "Amount", "function": "sum", "field": "LineAmount" } ] } ],
+    "bindings": {
+      "Document/SalesId": "'$Header'.SalesId",
+      "Lines": "'$Lines'",
+      "Lines/ItemId": "'$Lines'.ItemId" },
+    "types": { "ReportDataProvider/getSalesConfirmHeaderTmp": "list" } }
+  ```
+
+  - A data source has a `name`, an optional `parent` (the path of the data source that
+    holds it, `/` between names) and **one** of: `container: true`, `object` (an X++
+    object; `rdp: true` for a report data provider, `SRSAttributeSupport`), `class`
+    (static methods), `table` (`crossCompany`, `askForQuery`), `enum` (an application
+    enum), `formula` (a calculated field) or `groupBy` (a list path, with `fields` and
+    `aggregations` of `sum`, `min`, `max` or `count`).
+  - `bindings` maps model paths (from the root record, `/` between names) to formulas.
+    A list field is bound to a list; its fields are bound with the same list path
+    (`'$Lines'.ItemId`), as in Microsoft's mappings.
+  - Every formula is compiled (`formula compile`): ER needs the typed tree next to the
+    text. The **types of paths** come from d365fo: table fields, table and class
+    methods (`'find()'`), relations (`'>Relations'.Name`), enum values. A method of an
+    `rdp` object that gives a table record is a record list (`getSalesConfirmDetailsTmp`).
+    A path under a calculated field goes on from the path its formula gives
+    (`'$Header'.SalesId` → `getSalesConfirmHeaderTmp/SalesId`). A group-by gives
+    `grouped.<field>`, `aggregated.<name>` and `lines`. `types` gives a type for an exact
+    path that d365fo cannot type; with `--aot off` (or no d365fo) all AOT paths need it.
+  - All errors are listed in `data.errors` (`at`, `code`, `message`, `formula`,
+    `position`) with the code `MAPPING_ERRORS`, and nothing is written. Fix the spec and
+    run it again. `details.unbound` lists the model fields that have no binding.
+  - d365fo reads each table and class once (about 3 s a call), so a first run can take
+    a minute.
 - **An XML format** gets one XML element for each field of the root record, nested for
   record fields, repeating (`Zero or many`) for list fields. String, number and date
   fields get a value element bound to the field (`model.Lines.Amount`). Boolean, enum,
@@ -255,7 +295,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   `draft` version is not proven yet.
 - Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
   `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
-  `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`.
+  `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`, `MAPPING_ERRORS`.
 
 ### Formulas: `formula compile` and `formula check`
 
@@ -335,9 +375,10 @@ Use it to find real examples before you plan a new model, mapping or format.
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
 - Change an existing configuration: add or remove fields, elements, data sources or
-  bindings. (`formula compile` can show the tree of a formula, but no command writes it
-  into a file yet.)
-- Data sources in a new model mapping, and import (to destination) mappings.
+  bindings. (A **new** model mapping can have them: `scaffold mapping --spec`.)
+- In a new model mapping: user input parameters, model enumerations, format data
+  sources, joins, `'<Relations'` (reverse relations), validations, and import (to
+  destination) mappings.
 - Elements of new text, JSON, Excel, Word and PDF formats.
 
 For these, tell the user that the change must be made in the ER designer, and offer to

@@ -7,9 +7,12 @@ using D365FO.Er.Cli.Configurations;
 
 namespace D365FO.Er.Cli.Scaffolding;
 
-public sealed class ScaffoldException(string code, string message) : Exception(message)
+public sealed class ScaffoldException(string code, string message, object? details = null) : Exception(message)
 {
     public string Code { get; } = code;
+
+    /// <summary>More facts for the JSON envelope (for example, the list of formula errors), or null.</summary>
+    public object? Details { get; } = details;
 }
 
 /// <summary>What every scaffold command needs.</summary>
@@ -103,26 +106,180 @@ public static partial class Scaffolder
 
     // ------------------------------------------------------------------ model mapping
 
-    public static object Mapping(ScaffoldOptions o, string modelFile, string? root)
+    public static object Mapping(ScaffoldOptions o, string modelFile, string? root, MappingSpec? spec = null, IAotTypes? aot = null)
     {
         var m = ReadModel(modelFile);
         var record = PickRoot(m, root);
         var mappingId = NewId();
+        spec ??= new MappingSpec([], [], new Dictionary<string, Formulas.ErType>());
+
+        var (items, bindings, errors, unbound) = MappingContent(spec, aot, ModelTypes(modelFile, record));
+        if (errors.Count > 0)
+        {
+            throw new ScaffoldException("MAPPING_ERRORS",
+                $"{errors.Count} data source(s) or binding(s) have errors. Nothing was written.", new { errors });
+        }
 
         var mapping = El("ERModelMapping", ("ID.", mappingId), ("DataContainerDescriptor", record),
             ("Model", m.ModelId), ("ModelName", m.ModelName), ("ModelVersion", $"{m.ModelId},{m.ModelVersion}"), ("Name", o.Name));
         mapping.Add(
-            new XElement("Binding", new XElement("ERDataContainerBinding")),
-            new XElement("Datasource", new XElement("ERModelDefinition", new XElement("PathsToCache", new XElement("ERPathsToCache")))),
+            new XElement("Binding", new XElement("ERDataContainerBinding").WithContents(bindings)),
+            new XElement("Datasource", new XElement("ERModelDefinition", new XElement("PathsToCache", new XElement("ERPathsToCache")))
+                .WithContents(items)),
             new XElement("Validations", new XElement("ERDataContainerBinding")));
 
         var file = Write(o, m.Parent, [], [Version("ERModelMappingVersion", "Mapping", mappingId, mapping, o)]);
         return Result(file, o, m.Parent, [Component("ModelMapping", mappingId, o.Name, null)], new
         {
             model = new { id = m.ModelId, name = m.ModelName, version = m.ModelVersion, root = record },
-            note = "The mapping has no data sources and no bindings yet. Add them in the ER model mapping designer.",
+            datasources = items.Count,
+            bindings = bindings.Count,
+            unbound,
+            note = spec.DataSources.Count == 0 && spec.Bindings.Count == 0
+                ? "The mapping has no data sources and no bindings yet. Give them with --spec, or add them in the ER model mapping designer."
+                : null,
         });
     }
+
+    /// <summary>A mapping error: where (a data source or binding path), the code and the message.</summary>
+    public sealed record MappingError(string At, string Code, string Message, string? Formula = null, int? Position = null);
+
+    private static (List<XElement> Items, List<XElement> Bindings, List<MappingError> Errors, List<string> Unbound) MappingContent(
+        MappingSpec spec, IAotTypes? aot, Dictionary<string, Formulas.ErType> modelTypes)
+    {
+        var resolver = new MappingTypeResolver(spec, aot);
+        var errors = new List<MappingError>();
+        var items = new List<XElement>();
+        foreach (var d in spec.DataSources)
+        {
+            var at = "datasources/" + d.Path;
+            XElement handler;
+            switch (d.Kind)
+            {
+                case DataSourceKind.Container:
+                    handler = new XElement("EREmptyContainerDataSourceHandler");
+                    break;
+                case DataSourceKind.Object:
+                case DataSourceKind.Class:
+                    if (aot is not null && aot.Class(d.Value!) is null)
+                    {
+                        errors.Add(new(at, "AOT_NOT_FOUND", $"d365fo does not know the class '{d.Value}'."));
+                    }
+
+                    handler = d.Kind == DataSourceKind.Object
+                        ? El("ERObjectDataSourceHandler", ("ClassName", d.Value), ("SRSAttributeSupport", d.Rdp ? "1" : null))
+                        : El("ERClassDataSourceHandler", ("ClassName", d.Value));
+                    break;
+                case DataSourceKind.Table:
+                    if (aot is not null && aot.Table(d.Value!) is null)
+                    {
+                        errors.Add(new(at, "AOT_NOT_FOUND", $"d365fo does not know the table '{d.Value}'."));
+                    }
+
+                    handler = El("ERTableDataSourceHandler", ("AskForQuery", d.AskForQuery ? "1" : null),
+                        ("IsCrossCompany", d.CrossCompany ? "1" : null), ("Table", d.Value));
+                    break;
+                case DataSourceKind.Enum:
+                    handler = El("EREnumDataSourceHandler", ("EnumName", d.Value));
+                    break;
+                case DataSourceKind.Formula:
+                    handler = El("ERModelExpressionItem", ("ExpressionAsString", d.Value), ("SyntaxVersion", "1"));
+                    try
+                    {
+                        handler.Add(resolver.Compile(d).Expression());
+                    }
+                    catch (Formulas.FormulaException ex)
+                    {
+                        errors.Add(new(at, ex.Code, ex.Message, d.Value, ex.Position >= 0 ? ex.Position : null));
+                    }
+
+                    break;
+                default:
+                    handler = GroupBy(d, resolver, errors, at);
+                    break;
+            }
+
+            items.Add(El("ERModelItemDefinition", ("ParentPath", d.Parent)).With(
+                new XElement("ValueDefinition", El("ERModelItemValueDefinition", ("Name", d.Name)).With(new XElement("ValueSource", handler)))));
+        }
+
+        var bindings = new List<XElement>();
+        var bound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, text) in spec.Bindings)
+        {
+            var at = "bindings/" + path;
+            if (!modelTypes.TryGetValue("model/" + path, out var target))
+            {
+                errors.Add(new(at, "PATH_NOT_FOUND", $"'{path}' is not a field of the data model (from the root record)."));
+                continue;
+            }
+
+            bound.Add(path);
+            var binding = El("ERDataContainerPathBinding", ("ExpressionAsString", text), ("Path", path), ("SyntaxVersion", "1"));
+            try
+            {
+                binding.Add(new Formulas.FormulaCompiler(resolver).Compile(text, SlotFor(target)).Expression());
+                bindings.Add(binding);
+            }
+            catch (Formulas.FormulaException ex)
+            {
+                errors.Add(new(at, ex.Code, ex.Message, text, ex.Position >= 0 ? ex.Position : null));
+            }
+        }
+
+        // Model fields with no binding: a record or list is "bound" when one of its fields is.
+        var unbound = modelTypes.Keys.Where(k => k != "model").Select(k => k["model/".Length..])
+            .Where(p => !bound.Contains(p) && !bound.Any(b => b.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)))
+            .Where(p => modelTypes["model/" + p] is not (Formulas.ErType.Record or Formulas.ErType.RecordList))
+            .ToList();
+        return (items, bindings, errors, unbound);
+    }
+
+    private static XElement GroupBy(DataSourceSpec d, MappingTypeResolver resolver, List<MappingError> errors, string at)
+    {
+        var list = MappingTypeResolver.Split(d.Value!);
+        if (resolver.Resolve(list) != Formulas.ErType.RecordList)
+        {
+            errors.Add(new(at, "NOT_A_LIST", $"'{d.Value}' is not a record list that the spec or d365fo can type."));
+        }
+
+        string FieldPath(string field)
+        {
+            var path = d.Value + "/" + field;
+            if (resolver.Resolve([.. list, .. MappingTypeResolver.Split(field)]) is null)
+            {
+                errors.Add(new(at, "UNKNOWN_PATH", $"'{field}' is not a field of '{d.Value}'."));
+            }
+
+            return path;
+        }
+
+        var aggregations = d.Aggregations!.Select(a => El("ERModelGroupByAggregation", ("FieldPath", FieldPath(a.Field)),
+            ("Name", a.Name),
+            ("SelectionField", MappingSpec.AggregationCodes[a.Function].ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        var fields = d.GroupFields!.Select(f => El("ERModelGroupByFieldReference", ("FieldPath", FieldPath(f))));
+        return El("ERModelGroupByFunction", ("ListToGroup", d.Value)).With(
+            new XElement("Aggregations", new XElement("ERModelGroupByAggregations").WithContents(aggregations)),
+            new XElement("GroupedFields", new XElement("ERModelGroupByFieldReferences").WithContents(fields)));
+    }
+
+    /// <summary>The compiler slot type for a model field type.</summary>
+    private static Formulas.SlotType? SlotFor(Formulas.ErType type) => type switch
+    {
+        Formulas.ErType.Boolean => Formulas.SlotType.Boolean,
+        Formulas.ErType.String => Formulas.SlotType.String,
+        Formulas.ErType.Real => Formulas.SlotType.Real,
+        Formulas.ErType.Integer => Formulas.SlotType.Integer,
+        Formulas.ErType.Int64 => Formulas.SlotType.Int64,
+        Formulas.ErType.Date => Formulas.SlotType.Date,
+        Formulas.ErType.DateTime => Formulas.SlotType.DateTime,
+        Formulas.ErType.Enum => Formulas.SlotType.Enum,
+        Formulas.ErType.Guid => Formulas.SlotType.Guid,
+        Formulas.ErType.Record => Formulas.SlotType.Record,
+        Formulas.ErType.RecordList => Formulas.SlotType.List,
+        Formulas.ErType.Container => Formulas.SlotType.Container,
+        _ => null,
+    };
 
     // ------------------------------------------------------------------ format
 
@@ -602,6 +759,12 @@ public static partial class Scaffolder
             e.Add(new XElement("Contents.", list));
         }
 
+        return e;
+    }
+
+    private static XElement With(this XElement e, params XElement[] children)
+    {
+        e.Add(children);
         return e;
     }
 

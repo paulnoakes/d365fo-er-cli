@@ -319,6 +319,34 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
 - 257 duplicate data source paths, 81 formula names and 41 AOT name warnings, in all.
   A full run with AOT checks took 22 minutes (8 files at a time).
 
+### How `scaffold mapping --spec` writes data sources (confirmed against the package)
+
+- Each data source is one `ERModelItemDefinition` (`ParentPath` only when it has a
+  parent) → `ValueDefinition/ERModelItemValueDefinition Name` → `ValueSource` → the
+  handler, with attributes in name order: `ERObjectDataSourceHandler ClassName
+  SRSAttributeSupport="1"`, `ERClassDataSourceHandler ClassName`,
+  `ERTableDataSourceHandler AskForQuery IsCrossCompany Table`, `EREnumDataSourceHandler
+  EnumName`, `EREmptyContainerDataSourceHandler`, `ERModelExpressionItem
+  ExpressionAsString SyntaxVersion="1"` with its `<Expression>`.
+- A group-by: `ERModelGroupByFunction ListToGroup` → `Aggregations/
+  ERModelGroupByAggregations/Contents./ERModelGroupByAggregation FieldPath Name
+  SelectionField` and `GroupedFields/ERModelGroupByFieldReferences/Contents./
+  ERModelGroupByFieldReference FieldPath`. `FieldPath` is the full path (the list path,
+  then the field). `SelectionField` is the function: 1 sum (8,407 in the package),
+  2 min, 3 max, 4 count (the names `MinDueDate`, `DeliveryDate_Max`, `TaxTransTotalCount`
+  show this); 5 (82) and no value (26) are not known yet. Formulas use `grouped.<field>`,
+  `aggregated.<name>` and `lines`.
+- Types of AOT paths in the stored trees: a method of an object with
+  `SRSAttributeSupport="1"` that gives a table record is a **record list**
+  (`ListItemValue ItemPath="ReportDataProvider/getSalesConfirmDetailsTmp"`), with no
+  `()` in the path. Other methods have `()` in the path: `Tables/CompanyInfo/find()` is a
+  record (`DataContainerItemValue`). A table data source is a record list. Under a
+  record, `>Relations/<relation name>` is the related record; `<Relations/...` is a
+  list of records that point to it.
+- In the package, relation steps are named after the relation, for example
+  `>Relations/CustTable_InvoiceAccount`; a name from an older release can differ from
+  the relation name in the AOT today.
+
 `PathsToCache` lists data source paths to cache (`ERPathToCache Path="..."`), used in
 364 files.
 

@@ -37,7 +37,9 @@ F&SCM development box.
   `'$Total'.'find()'` → `$Total/find()`. **Confirmed.**
 - An enum value is a path too: `Enums.NoYes.Yes` → `EnumItemValue ItemPath="Enums/NoYes/Yes"`.
 - `@` stands for the data source that holds the calculated field: in a field under
-  `$RRG/$section456`, `@.'$TaxBase'` is `ItemPath="$RRG/$section456/$TaxBase"`. **Confirmed.**
+  `$RRG/$section456`, `@.'$TaxBase'` is `ItemPath="$RRG/$section456/$TaxBase"`. **Confirmed.** It is the
+  `ParentPath` of the calculated field's `ERModelItemDefinition`; `formula check` reads it
+  from there.
 - A method call with arguments is `ERExpressionGenericCall ItemPath="Class/method"` with
   the arguments in `Contents.`. A method without arguments, quoted with its parentheses
   (`'find()'`), stays a step of a plain path. **Confirmed.**

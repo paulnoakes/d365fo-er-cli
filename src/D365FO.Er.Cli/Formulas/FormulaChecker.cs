@@ -47,8 +47,15 @@ public static class FormulaChecker
         var issues = new List<FormulaIssue>();
         using var reader = XmlReader.Create(path, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
         reader.MoveToContent();
+        string? parentPath = null;
         while (!reader.EOF)
         {
+            if (reader.NodeType == XmlNodeType.Element && reader.LocalName == "ERModelItemDefinition")
+            {
+                // '@' in a calculated field stands for the data source path that holds it.
+                parentPath = reader.GetAttribute("ParentPath") ?? "";
+            }
+
             if (reader.NodeType != XmlNodeType.Element || reader.GetAttribute("ExpressionAsString") is null)
             {
                 reader.Read();
@@ -73,7 +80,7 @@ public static class FormulaChecker
                 }
 
                 formulas++;
-                var issue = Compare(h, stored);
+                var issue = Compare(h, stored, h.Name.LocalName == "ERModelExpressionItem" ? parentPath : null);
                 if (issue is null)
                 {
                     same++;
@@ -88,7 +95,7 @@ public static class FormulaChecker
         return new FormulaCheckResult(formulas, same, skipped, issues, issueCount);
     }
 
-    private static FormulaIssue? Compare(XElement holder, XElement stored)
+    private static FormulaIssue? Compare(XElement holder, XElement stored, string? parentPath)
     {
         var text = holder.Attribute("ExpressionAsString")!.Value;
         var types = new Dictionary<string, ErType>();
@@ -115,7 +122,8 @@ public static class FormulaChecker
         }
 
         SlotType? target = Adapters.TryGetValue(Tag(stored), out var root) ? root.Slot : Tag(stored) == "RealConstant" ? SlotType.Real : null;
-        var at = CurrentPath(text, types.Keys);
+        var at = parentPath is null ? CurrentPath(text, types.Keys)
+            : parentPath.Length == 0 ? [] : FormulaCompiler.SplitItemPath(parentPath);
         var key = holder.Name.LocalName + (Key(holder) is { } k ? $" {k}" : "");
         try
         {
