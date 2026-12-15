@@ -79,12 +79,14 @@ You need:
    (`d365fo doctor` reports no errors). See its setup guide.
 2. The [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
-Then install `d365fo-er` as a .NET tool:
+Then install `d365fo-er` as a .NET tool from [NuGet](https://www.nuget.org/packages/d365fo-er-cli):
 
 ```sh
 dotnet tool install --global d365fo-er-cli
 d365fo-er doctor
 ```
+
+To update it, run `dotnet tool update --global d365fo-er-cli`.
 
 `d365fo-er doctor` checks the CLI, d365fo-cli and the configuration index. It reports
 `"healthy": true` when the setup is complete. Each failed check has a `fix` that says
@@ -92,7 +94,7 @@ what to do.
 
 ### Install from source
 
-Until the package is on NuGet, build and install it from a clone of this repository:
+To use a build that is not released yet, build and install it from a clone of this repository:
 
 ```sh
 dotnet pack src/D365FO.Er.Cli --configuration Release --output artifacts
@@ -244,6 +246,12 @@ repository, so you do not need to download anything to read it.
    ([EXAMPLE.md](EXAMPLE.md)) is generated, imported and printed through Print
    management.
 9. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
+
+## Releases
+
+Each release is a version tag (`v0.2.0`). A workflow tests it, pushes the package to
+NuGet and makes a [GitHub release](https://github.com/paulnoakes/d365fo-er-cli/releases).
+See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Contributing
 

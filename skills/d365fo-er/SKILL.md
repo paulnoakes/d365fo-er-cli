@@ -33,8 +33,9 @@ session, not before every command.
   you can still read ER files, but you cannot check AOT names, so say that any table,
   class or enum name you report is unchecked.
 - If `d365fo-er` is not found, **stop** and ask the user to install it:
-  `dotnet tool install --global d365fo-er-cli`
-  (until the package is on NuGet, see "Install from source" in the d365fo-er-cli README).
+  `dotnet tool install --global d365fo-er-cli` (it needs the .NET 10 SDK). If a command
+  in this skill is unknown to the installed CLI, ask the user to update it:
+  `dotnet tool update --global d365fo-er-cli`.
   Do not fall back to reading or writing ER XML by hand.
 - If the installed `d365fo-er` has no `doctor` command (`UNKNOWN_COMMAND`), it is an
   older version: run `d365fo-er version` and `d365fo doctor --output json` instead.

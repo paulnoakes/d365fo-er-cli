@@ -7,9 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
-    <Version>0.1.0</Version>
-    <Authors>d365fo-er-cli contributors</Authors>
+    <!-- The release version. Raise it (and "version" in .claude-plugin/plugin.json)
+         for each release; the release workflow checks that the tag v<Version> agrees. -->
+    <Version>0.2.0</Version>
+    <Authors>Paul Noakes</Authors>
     <RepositoryUrl>https://github.com/paulnoakes/d365fo-er-cli</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/paulnoakes/d365fo-er-cli</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 </Project>
