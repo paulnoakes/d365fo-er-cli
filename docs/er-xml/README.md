@@ -20,6 +20,8 @@ Pages:
   sources, derivation.
 - [Study set](study-set.md): what six typical configurations look like.
 - [Enums](enums.md): the codes that appear in the XML and what they mean.
+- [Formula trees](formulas.md): how a formula's text becomes its stored tree of typed
+  nodes: slots, paths, adapters, operators and functions.
 
 ## The package we studied
 
@@ -233,7 +235,7 @@ elements inside it:
      `ERExpressionStringLeft` with `Input` and `NumChars` children.
 
   A tool that writes a formula must write both, and they must agree. A reader can use
-  either. The package uses 228 node types and 104 function names.
+  either. [Formula trees](formulas.md) gives the rules. The package uses 228 node types and 104 function names.
 - **Validation rules are in the formula tree only.** A binding with
   `PropertyName="Validation"` has `ExpressionAsString="Mapping validations"`, which is
   only a caption. The rules are under `<Expression>`:
@@ -367,7 +369,7 @@ uses the parent's data model.
 3. When a derived format holds less than 90% of its base: are those all deletes?
 4. The rule the designer uses to apply a delta to a new base, and the
    `ConflictResolutionMethod` codes in the engine.
-5. The full list of `ERExpression…` node types and the function each one implements,
-   to write formulas.
+5. ~~The full list of `ERExpression…` node types and the function each one implements,
+   to write formulas.~~ Answered in [Formula trees](formulas.md).
 6. Does ER import a file with `VersionStatus="0"` (draft)? Microsoft's files are all
    completed or shared. `scaffold` writes completed by default and draft on request.

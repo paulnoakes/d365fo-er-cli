@@ -421,6 +421,36 @@ public static partial class Scaffolder
             Decompiler.Ref(Attr(model, "ID."))!, Attr(model, "Name") ?? "", Number(version!), roots, records);
     }
 
+    /// <summary>
+    /// The types of the paths that a format or mapping reaches through a data model data
+    /// source: "model/Lines/Amount" → Real. Records and lists are followed to <see cref="MaxDepth"/>.
+    /// </summary>
+    public static Dictionary<string, Formulas.ErType> ModelTypes(string modelFile, string? root, string sourceName = "model")
+    {
+        var m = ReadModel(modelFile);
+        var types = new Dictionary<string, Formulas.ErType> { [sourceName] = Formulas.ErType.Record };
+        void Walk(string record, string path, int depth)
+        {
+            if (depth > MaxDepth || !m.Records.TryGetValue(record, out var fields))
+            {
+                return;
+            }
+
+            foreach (var f in fields)
+            {
+                var fieldPath = path + "/" + f.Name.Replace("/", "\\/");
+                types[fieldPath] = (Formulas.ErType)f.Type;
+                if (f.Type is 10 or 11 && f.Of is not null)
+                {
+                    Walk(f.Of, fieldPath, depth + 1);
+                }
+            }
+        }
+
+        Walk(PickRoot(m, root), sourceName, 1);
+        return types;
+    }
+
     private static string PickRoot(ModelInfo m, string? root)
     {
         // Microsoft's formats also use records that are not marked as roots (165 of 1,652

@@ -44,6 +44,8 @@ public static class CliApp
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
         ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json] [--status completed|draft] [--out <file|folder>]",
             "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one."),
+        ("formula", "d365fo-er formula compile <text> [--model <file|id|name>] [--root <record>] [--types <file.json>] [--target <type>] | check <file> [--max-issues <n>]",
+            "Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check)."),
         ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
             "Keep the configuration index: a catalogue of the ER exports in the folders you add."),
         ("search", "d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id|name>] [--limit <n>]",
@@ -78,6 +80,7 @@ public static class CliApp
             "decompile" => Decompile(rest, context),
             "validate" => Validate(rest, context),
             "scaffold" => Scaffold(rest, context),
+            "formula" => Formula(rest, context),
             "index" => IndexCommand(rest, context),
             "search" => Search(rest, context),
             "show" => Show(rest, context),
@@ -234,6 +237,100 @@ public static class CliApp
                 _ => Scaffolder.Derive(options, Source(args, "from", context)),
             };
             return Envelope.Success(command, result);
+        }
+        catch (ScaffoldException ex)
+        {
+            return Envelope.Failure(command, ex.Code, ex.Message);
+        }
+        catch (IndexQueryException ex)
+        {
+            return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
+        }
+    }
+
+    private static Envelope Formula(Arguments args, CliContext context)
+    {
+        const string command = "formula";
+        var sub = args.Positional.Count > 0 ? args.Positional[0].ToLowerInvariant() : "";
+        if (sub is not ("compile" or "check") || args.Positional.Count < 2 || string.IsNullOrWhiteSpace(args.Positional[1]))
+        {
+            return Envelope.Failure(command, "MISSING_ARGUMENT",
+                "Use 'd365fo-er formula compile <text>' or 'd365fo-er formula check <file>'.");
+        }
+
+        if (sub == "check")
+        {
+            var maxIssues = args.IntOption("max-issues", 100);
+            if (maxIssues is null)
+            {
+                return Envelope.Failure(command, "INVALID_ARGUMENT", "--max-issues must be a whole number greater than 0.");
+            }
+
+            var file = args.Positional[1];
+            if (!File.Exists(file))
+            {
+                return Envelope.Failure(command, "FILE_NOT_FOUND", $"File '{file}' does not exist.");
+            }
+
+            try
+            {
+                var r = Formulas.FormulaChecker.Check(file, maxIssues.Value);
+                return Envelope.Success(command, new
+                {
+                    file = Path.GetFullPath(file),
+                    formulas = r.Formulas,
+                    same = r.Same,
+                    different = r.IssueCount,
+                    skipped = r.Skipped,
+                    truncated = r.IssueCount > r.Issues.Count,
+                    issues = r.Issues.Select(i => new { holder = i.Holder, text = i.Text, code = i.Code, detail = i.Detail }),
+                });
+            }
+            catch (System.Xml.XmlException ex)
+            {
+                return Envelope.Failure(command, "INVALID_XML", $"File '{file}' is not valid XML: {ex.Message}");
+            }
+        }
+
+        try
+        {
+            var types = new Dictionary<string, Formulas.ErType>(StringComparer.Ordinal);
+            if (args.Option("model") is { } model)
+            {
+                foreach (var (path, type) in Scaffolder.ModelTypes(Source(args, "model", context), args.Option("root")))
+                {
+                    types[path] = type;
+                }
+            }
+
+            if (args.Option("types") is { } typesFile)
+            {
+                foreach (var (path, type) in Formulas.TypesFile.Load(typesFile))
+                {
+                    types[path] = type;
+                }
+            }
+
+            Formulas.SlotType? target = null;
+            if (args.Option("target") is { } targetName)
+            {
+                target = Enum.TryParse<Formulas.SlotType>(targetName, ignoreCase: true, out var t) && t is not (Formulas.SlotType.IntegerOrNumber or Formulas.SlotType.Int64OrNumber)
+                    ? t
+                    : throw new Formulas.FormulaException("INVALID_ARGUMENT",
+                        "--target must be one of: boolean, string, real, integer, int64, date, datetime, enum, guid, record, list, container.");
+            }
+
+            var compiled = new Formulas.FormulaCompiler(new Formulas.DictionaryTypeResolver(types)).Compile(args.Positional[1], target);
+            return Envelope.Success(command, new
+            {
+                text = compiled.Text,
+                type = compiled.Type.ToString(),
+                expression = compiled.Expression().ToString(),
+            });
+        }
+        catch (Formulas.FormulaException ex)
+        {
+            return Envelope.Failure(command, ex.Code, ex.Position >= 0 ? $"{ex.Message} (position {ex.Position})" : ex.Message);
         }
         catch (ScaffoldException ex)
         {

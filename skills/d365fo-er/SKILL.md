@@ -92,6 +92,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
 | `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one. |
+| `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration from the index: versions, parent chain, children, and components with their data model and base resolved. |
@@ -256,6 +257,30 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
   `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`.
 
+### Formulas: `formula compile` and `formula check`
+
+ER stores each formula twice: the text (`ExpressionAsString`) and a tree of typed nodes
+(`<Expression>`). Both must agree. `formula compile` turns text into the tree; the
+compiler gives Microsoft's stored tree for 99.8% of the 4.2 million formulas in their
+configurations (docs/er-xml/formulas.md).
+
+- `d365fo-er formula compile "<text>" --model <m> [--root <record>]` types the paths
+  under `model` from a data model. `--types <file.json>` adds other paths, written as ER
+  writes them (`{ "Tables/CustTable": "list", "Tables/CustTable/AccountNum": "string" }`).
+  `--target <type>` is the type of the field or element that the formula is bound to
+  (adds the adapter ER puts on an `IF` or a method call). The result has `type` and
+  `expression`, the `<Expression>` XML.
+- It is for planning and checking: other commands use the compiler to write formulas.
+  Never paste its output into a configuration file (rule 1).
+- `d365fo-er formula check <file>` compiles every formula of an exported file with the
+  types that its own trees give, and lists the formulas whose text and tree differ
+  (`issues`: `holder`, `text`, `code`, `detail`). A difference often means that the text
+  was changed without the tree, or that the tree is from an older ER version; ER rebuilds
+  the tree when the formula is saved in the designer.
+- Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `FILE_NOT_FOUND`, `INVALID_XML`,
+  `INVALID_TYPES`, `SYNTAX_ERROR`, `UNKNOWN_PATH`, `UNKNOWN_FUNCTION`, `WRONG_ARGUMENTS`,
+  `TYPE_MISMATCH`, `CANNOT_COMPARE`, `NOT_SUPPORTED`, and the `--model` codes of `scaffold`.
+
 ### The configuration index: `index`, `search` and `show`
 
 `info` reads one file. A file holds only its own components, so to see a format's data
@@ -310,7 +335,8 @@ Use it to find real examples before you plan a new model, mapping or format.
 The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 
 - Change an existing configuration: add or remove fields, elements, data sources or
-  bindings, or write formulas other than a plain path.
+  bindings. (`formula compile` can show the tree of a formula, but no command writes it
+  into a file yet.)
 - Data sources in a new model mapping, and import (to destination) mappings.
 - Elements of new text, JSON, Excel, Word and PDF formats.
 
