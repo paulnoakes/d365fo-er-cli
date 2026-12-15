@@ -6,11 +6,12 @@ namespace D365FO.Er.Cli.Scaffolding;
 /// Gives the types of the data source paths of a mapping spec, for the formula compiler.
 /// A path starts at a data source of the spec. The rest of the path goes through:
 /// <list type="bullet">
-/// <item>table fields, table methods ('find()') and relations ('>Relations'.Name), from d365fo;</item>
+/// <item>a "Table" data source: its methods ('find()'); a "Table records" data source: a list of records;</item>
+/// <item>record fields, table methods and relations ('>Relations'.Name), from d365fo;</item>
 /// <item>class methods; for an RDP object (rdp: true), a method that gives a table record is a record list;</item>
 /// <item>enum values;</item>
 /// <item>a calculated field: a path under it goes on from the path its formula gives (FIRSTORNULL(list) → list);</item>
-/// <item>a group-by: grouped.Field, aggregated.Name and lines.</item>
+/// <item>a group-by: a list of groups, each with grouped.Field, aggregated.Name and lines.</item>
 /// </list>
 /// The spec's "types" come first, for an exact path.
 /// </summary>
@@ -40,6 +41,7 @@ public sealed class MappingTypeResolver : ITypeResolver
     private sealed record Node(
         ErType Type,
         string? Table = null,
+        string? StaticTable = null,
         string? Class = null,
         bool Rdp = false,
         string? EnumSource = null,
@@ -132,9 +134,11 @@ public sealed class MappingTypeResolver : ITypeResolver
         DataSourceKind.Container => new Node(ErType.Record),
         DataSourceKind.Object => new Node(ErType.Record, Class: d.Value, Rdp: d.Rdp),
         DataSourceKind.Class => new Node(ErType.Record, Class: d.Value),
-        DataSourceKind.Table => new Node(ErType.RecordList, Table: d.Value),
+        DataSourceKind.Table => new Node(ErType.Record, StaticTable: d.Value),
+        DataSourceKind.TableRecords => new Node(ErType.RecordList, Table: d.Value),
         DataSourceKind.Enum => new Node(ErType.Record, EnumSource: d.Value),
-        DataSourceKind.GroupBy => new Node(ErType.Record, Group: d),
+        // A group-by is a list of groups; each group has grouped, aggregated and lines.
+        DataSourceKind.GroupBy => new Node(ErType.RecordList, Group: d),
         DataSourceKind.Formula => TryCompile(d) is { } c ? new Node(c.ResultType, Alias: c.Source) : null,
         _ => null,
     };
@@ -195,6 +199,12 @@ public sealed class MappingTypeResolver : ITypeResolver
                 ? table.Methods.GetValueOrDefault(method)
                 : table.Fields.GetValueOrDefault(name) ?? table.Methods.GetValueOrDefault(name);
             return member is null ? null : FromMember(member, rdp: false);
+        }
+
+        if (node.StaticTable is { } staticTable)
+        {
+            // ER's "Table" data source gives the table's (static) methods.
+            return _aot?.Table(staticTable)?.Methods.GetValueOrDefault(method ?? name) is { } member ? FromMember(member, rdp: false) : null;
         }
 
         if (node.Class is { } className)

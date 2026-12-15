@@ -91,7 +91,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
-| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one. |
+| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -196,8 +196,12 @@ file and reports `issues`, each with `severity`, `code`, `component`, `path` and
 `scaffold` writes a **new** configuration file (version 1) for the user to import with
 **Exchange > Load from XML file** in the ER configurations page. It never changes an
 existing file. Every subcommand needs `--name` and `--provider`. Ask the user for the
-name of their **active ER configuration provider**: they can edit only configurations of
-that provider. Options for all subcommands: `--provider-url`, `--description`,
+name **and the Internet address** of their **active ER configuration provider**, and give
+both (`--provider`, `--provider-url`) exactly as ER shows them: they can edit only
+configurations of that provider, and ER matches the provider by name and address. A
+difference (also in case) makes the import fail with "Cannot create a record in
+Configuration provider table (ERVendorTable) ... The record already exists". For a whole
+configuration (model, mapping, Word format), follow `EXAMPLE.md` in the repository. Options for all subcommands: `--provider-url`, `--description`,
 `--country <codes>`, `--status completed|draft` (default `completed`), `--out <file|folder>`
 (default: the output folder, see below; file name `<name> <GUID>,1.xml`; an existing
 file is never overwritten), `--language` (of labels, default `en-us`).
@@ -215,7 +219,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 |---|---|
 | `model [--spec <file.json>] [--root <name>]` | A data model. Without `--spec`, one empty root record (`--root`, default `Root`). |
 | `mapping --model <m> [--root <record>] [--spec <file.json>] [--aot on\|off]` | A model mapping (to model) for the data model. With `--spec`, its data sources and bindings (see below); without, none. |
-| `format --model <m> [--root <record>] [--type xml\|text\|json\|word] [--file-name <name>] [--footer <field>]` | A format and its format mapping, with the data model as the `model` data source. |
+| `format --model <m> [--root <record>] [--type xml\|text\|json\|word] [--file-name <name>] [--footer <field>] [--document-type <type>]` | A format and its format mapping, with the data model as the `model` data source. |
 | `derive --from <c>` | A configuration under `<c>`, with each of its components derived (`Base`), all content kept, and no changes yet. |
 
 - `--model` and `--from` take a file, or a configuration GUID or name in the index
@@ -260,7 +264,9 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   - A data source has a `name`, an optional `parent` (the path of the data source that
     holds it, `/` between names) and **one** of: `container: true`, `object` (an X++
     object; `rdp: true` for a report data provider, `SRSAttributeSupport`), `class`
-    (static methods), `table` (`crossCompany`, `askForQuery`), `enum` (an application
+    (static methods), `table` (ER's "Table": the table's static methods, such as
+    `'find()'`), `tableRecords` (ER's "Table records": a list of records;
+    `crossCompany`, `askForQuery`), `enum` (an application
     enum), `formula` (a calculated field) or `groupBy` (a list path, with `fields` and
     `aggregations` of `sum`, `min`, `max` or `count`).
   - `bindings` maps model paths (from the root record, `/` between names) to formulas.
@@ -271,7 +277,8 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     methods (`'find()'`), relations (`'>Relations'.Name`), enum values. A method of an
     `rdp` object that gives a table record is a record list (`getSalesConfirmDetailsTmp`).
     A path under a calculated field goes on from the path its formula gives
-    (`'$Header'.SalesId` → `getSalesConfirmHeaderTmp/SalesId`). A group-by gives
+    (`'$Header'.SalesId` → `getSalesConfirmHeaderTmp/SalesId`). A group-by is a
+    record list (one record for each group, so bind it to a list) with
     `grouped.<field>`, `aggregated.<name>` and `lines`. `types` gives a type for an exact
     path that d365fo cannot type; with `--aot off` (or no d365fo) all AOT paths need it.
   - All errors are listed in `data.errors` (`at`, `code`, `message`, `formula`,
@@ -299,7 +306,14 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     tag is the cell name, bound to the custom XML part `Report` (one element for each
     range and cell). A list inside a list is left out (`details.skipped`).
   - `--footer <field>` puts a record field of the root (for example `Company`) on one
-    line in the page footer.
+    line in the page footer. ER fills these content controls (tested). A multi-line
+    value (an address) prints with no break between its lines.
+  - `--document-type <type>` (any format type) writes a business document type tag
+    (`ERBusinessDocumentTypeTag`) with a `PrintMgmtDocumentType` value, for example
+    `SalesOrderConfirmation`. **Print management lists an ER format for a document type
+    only when its configuration has this tag** (`ERPrintMgmtReportFormatSubscriber`);
+    without it, only the SSRS report shows. The value is checked against the enum
+    through `d365fo` (`--aot off` skips the check).
   - Numbers use `NumericFormat="#,##0.00"`. Boolean, enum and other cells that are not
     text, number or date are not bound (`details.unbound`).
   - To change the layout, edit the .docx in Word and keep the content controls (their
@@ -309,8 +323,11 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   name; model mappings keep theirs. The parent's delta is not copied.
 - Run `validate` on the new file, then tell the user to import it. Do not edit the new
   file: further changes are made in the ER designer.
-- Import with status `completed` is what Microsoft's files use. Whether ER imports a
-  `draft` version is not proven yet.
+- A new file is a `completed` version by default. Keep it so: ER does not import a
+  `draft` version ("It is not possible to import configuration in state Draft"), and none of Microsoft's
+  2,698 files is a draft (they are `completed` or `shared`). Do not use
+  `--status draft` for a file to import. To change a configuration after import, the
+  user makes a new draft version of it in ER.
 - Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
   `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
   `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`, `MAPPING_ERRORS`.

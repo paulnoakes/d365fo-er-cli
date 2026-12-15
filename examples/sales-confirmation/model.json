@@ -1,0 +1,23 @@
+{ "records": [
+  { "name": "SalesConfirmation", "root": true, "fields": [
+    { "name": "Document", "type": "record", "of": "Document" },
+    { "name": "Lines", "type": "list", "of": "Line" },
+    { "name": "ItemTotals", "type": "list", "of": "ItemTotal" },
+    { "name": "Totals", "type": "record", "of": "Totals" },
+    { "name": "Company", "type": "record", "of": "Company" } ] },
+  { "name": "Document", "fields": [
+    { "name": "SalesId", "type": "string" }, { "name": "DocumentNumber", "type": "string" },
+    { "name": "DocumentDate", "type": "date" }, { "name": "CurrencyCode", "type": "string" },
+    { "name": "DeliveryName", "type": "string" }, { "name": "DeliveryAddress", "type": "string" } ] },
+  { "name": "Line", "fields": [
+    { "name": "ItemId", "type": "string" }, { "name": "Description", "type": "string" },
+    { "name": "Quantity", "type": "real" }, { "name": "AmountExclTax", "type": "real" },
+    { "name": "TaxAmount", "type": "real" }, { "name": "AmountInclTax", "type": "real" } ] },
+  { "name": "ItemTotal", "fields": [
+    { "name": "ItemId", "type": "string" }, { "name": "Quantity", "type": "real" },
+    { "name": "AmountExclTax", "type": "real" }, { "name": "AmountInclTax", "type": "real" } ] },
+  { "name": "Totals", "fields": [
+    { "name": "TotalExclTax", "type": "real" }, { "name": "TotalTax", "type": "real" }, { "name": "TotalInclTax", "type": "real" } ] },
+  { "name": "Company", "fields": [
+    { "name": "Name", "type": "string" }, { "name": "Address", "type": "string" }, { "name": "Phone", "type": "string" },
+    { "name": "Email", "type": "string" }, { "name": "VATNumber", "type": "string" }, { "name": "RegistrationNumber", "type": "string" } ] } ] }

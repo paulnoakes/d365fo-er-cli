@@ -1,3 +1,4 @@
+using D365FO.Er.Cli.Tools;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -160,6 +161,50 @@ public sealed class WordFormatTests : IDisposable
     public void Footer_must_be_a_record_field(params string[] more)
     {
         var json = Word(more);
+        Assert.Equal("INVALID_ARGUMENT", json.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    /// <summary>A fake d365fo that knows the enum PrintMgmtDocumentType.</summary>
+    private sealed class EnumTools : IToolRunner
+    {
+        public string? Find(string name) => name == "d365fo" ? "d365fo" : null;
+
+        public ToolResult Run(string toolPath, IReadOnlyList<string> arguments, TimeSpan timeout) =>
+            new(0, """{"ok":true,"data":{"Name":"PrintMgmtDocumentType","EnumValues":[{"Name":"SalesOrderInvoice"},{"Name":"SalesOrderConfirmation"}]}}""", "", TimedOut: false);
+    }
+
+    private JsonElement WordWithTools(params string[] more) =>
+        JsonDocument.Parse(CliApp.Run(["scaffold", "format", "--type", "word", "--model", ModelFile(), "--name", "Confirmation (Word)",
+            "--provider", "Test", "--out", _root + Path.DirectorySeparatorChar, .. more],
+            new CliContext(new EnumTools(), Path.Combine(_root, "no-index.sqlite"))).ToJson()).RootElement;
+
+    [Fact]
+    public void Document_type_is_a_business_document_type_tag_with_the_enum_spelling()
+    {
+        var json = WordWithTools("--document-type", "salesorderconfirmation");
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        var solution = XDocument.Load(json.GetProperty("data").GetProperty("file").GetString()!).Root!.Element("Solution")!.Element("ERSolution")!;
+        var tags = solution.Element("Tags")!;
+        Assert.Equal("""<ERBusinessDocumentTypeTag TagId="SalesOrderConfirmation" />""",
+            tags.Element("ERClassList")!.Element("Contents.")!.Elements().Single().ToString());
+        Assert.Equal("Vendor", ((XElement)tags.NextNode!).Name.LocalName);
+    }
+
+    [Fact]
+    public void Document_type_must_be_a_value_of_the_enum()
+    {
+        var json = WordWithTools("--document-type", "SalesQuotation");
+        Assert.Equal("INVALID_ARGUMENT", json.GetProperty("error").GetProperty("code").GetString());
+        Assert.Contains("SalesOrderConfirmation", json.GetProperty("error").GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public void Document_type_is_only_for_formats()
+    {
+        var spec = Path.Combine(_root, "model.json");
+        File.WriteAllText(spec, Model);
+        var json = Run("scaffold", "model", "--name", "M", "--provider", "Test", "--spec", spec, "--document-type", "SalesOrderConfirmation",
+            "--out", _root + Path.DirectorySeparatorChar);
         Assert.Equal("INVALID_ARGUMENT", json.GetProperty("error").GetProperty("code").GetString());
     }
 

@@ -9,7 +9,11 @@ public enum DataSourceKind
     Container,
     Object,
     Class,
+    /// <summary>An application table as ER's "Table" data source: its static methods ('find()').</summary>
     Table,
+
+    /// <summary>An application table as ER's "Table records" data source: a list of its records.</summary>
+    TableRecords,
     Enum,
     Formula,
     GroupBy,
@@ -48,6 +52,7 @@ public sealed record DataSourceSpec(
 ///     { "name": "Enums", "container": true },
 ///     { "name": "NoYes", "parent": "Enums", "enum": "NoYes" },
 ///     { "name": "CompanyInfo", "table": "CompanyInfo" },
+///     { "name": "Customers", "tableRecords": "CustTable", "crossCompany": true },
 ///     { "name": "$Header", "formula": "FIRSTORNULL(ReportDataProvider.getSalesConfirmHeaderTmp)" },
 ///     { "name": "$ByItem", "groupBy": "$Lines", "fields": [ "ItemId" ],
 ///       "aggregations": [ { "name": "Amount", "function": "sum", "field": "LineAmount" } ] } ],
@@ -70,7 +75,7 @@ public sealed record MappingSpec(
     private static readonly (string Key, DataSourceKind Kind)[] KindKeys =
     [
         ("container", DataSourceKind.Container), ("object", DataSourceKind.Object), ("class", DataSourceKind.Class),
-        ("table", DataSourceKind.Table), ("enum", DataSourceKind.Enum), ("formula", DataSourceKind.Formula),
+        ("table", DataSourceKind.Table), ("tableRecords", DataSourceKind.TableRecords), ("enum", DataSourceKind.Enum), ("formula", DataSourceKind.Formula),
         ("groupBy", DataSourceKind.GroupBy),
     ];
 
@@ -223,9 +228,9 @@ public sealed record MappingSpec(
                 throw Invalid(d.Path, "'rdp' is only for an object data source.");
             }
 
-            if ((d.CrossCompany || d.AskForQuery) && d.Kind != DataSourceKind.Table)
+            if ((d.CrossCompany || d.AskForQuery) && d.Kind != DataSourceKind.TableRecords)
             {
-                throw Invalid(d.Path, "'crossCompany' and 'askForQuery' are only for a table data source.");
+                throw Invalid(d.Path, "'crossCompany' and 'askForQuery' are only for a tableRecords data source.");
             }
         }
 
