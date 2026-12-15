@@ -22,7 +22,10 @@ public class CliAppTests
 
         var data = json.GetProperty("data");
         Assert.Equal("d365fo-er", data.GetProperty("name").GetString());
-        Assert.StartsWith("0.1.0", data.GetProperty("version").GetString());
+        // The version comes from <Version> in Directory.Build.props (and the commit after '+').
+        var expected = typeof(CliApp).Assembly.GetName().Version!.ToString(3);
+        Assert.Matches(@"^\d+\.\d+\.\d+", expected);
+        Assert.StartsWith(expected, data.GetProperty("version").GetString());
     }
 
     [Fact]
