@@ -306,8 +306,10 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     tag is the cell name, bound to the custom XML part `Report` (one element for each
     range and cell). A list inside a list is left out (`details.skipped`).
   - `--footer <field>` puts a record field of the root (for example `Company`) on one
-    line in the page footer. ER fills these content controls (tested). A multi-line
-    value (an address) prints with no break between its lines.
+    line in the page footer. ER fills these content controls (tested).
+  - Every content control allows carriage returns (`<w:text w:multiLine="1"/>`, "Allow
+    carriage returns" in Word), so a multi-line value such as an address keeps its
+    lines. Without it, Word joins the lines with no break.
   - `--document-type <type>` (any format type) writes a business document type tag
     (`ERBusinessDocumentTypeTag`) with a `PrintMgmtDocumentType` value, for example
     `SalesOrderConfirmation`. **Print management lists an ER format for a document type

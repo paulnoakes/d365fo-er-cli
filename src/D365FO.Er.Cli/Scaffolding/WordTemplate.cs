@@ -327,7 +327,11 @@ public static partial class Scaffolder
             yield return p;
         }
 
-        /// <summary>A plain-text content control bound to the custom XML element of a cell.</summary>
+        /// <summary>
+        /// A plain-text content control bound to the custom XML element of a cell. It allows
+        /// carriage returns (multiLine), so a value with line breaks, such as an address,
+        /// keeps its lines; without it Word joins them.
+        /// </summary>
         private XElement Control(WordNode n, List<string> path) =>
             new(W + "sdt",
                 new XElement(W + "sdtPr",
@@ -336,7 +340,7 @@ public static partial class Scaffolder
                     new XElement(W + "id", new XAttribute(W + "val", _id++)),
                     new XElement(W + "dataBinding", new XAttribute(W + "prefixMappings", "xmlns:ns0='Report' "),
                         new XAttribute(W + "xpath", XPath(path)), new XAttribute(W + "storeItemID", storeId)),
-                    new XElement(W + "text")),
+                    new XElement(W + "text", new XAttribute(W + "multiLine", "1"))),
                 new XElement(W + "sdtContent", Run("", bold: false)));
 
         private static XElement? Align(WordNode n) =>

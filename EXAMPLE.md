@@ -18,9 +18,8 @@ The two spec files are in [`examples/sales-confirmation`](examples/sales-confirm
 > **Status:** tested end to end in ER. The three files import with no validation
 > errors, Print management lists the Word format for Sales order confirmation, and the
 > printed document has the header, the lines, the item totals, the totals and the
-> company details in the page footer. Two known limits: a multi-line address prints on
-> one line with no break between its lines, and line tax was tested only on an order
-> with no sales tax.
+> company details in the page footer. One known limit: line tax was tested only on an
+> order with no sales tax.
 
 ## 1. Before you start
 
