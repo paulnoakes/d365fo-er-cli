@@ -91,7 +91,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
-| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one. |
+| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -215,7 +215,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 |---|---|
 | `model [--spec <file.json>] [--root <name>]` | A data model. Without `--spec`, one empty root record (`--root`, default `Root`). |
 | `mapping --model <m> [--root <record>] [--spec <file.json>] [--aot on\|off]` | A model mapping (to model) for the data model. With `--spec`, its data sources and bindings (see below); without, none. |
-| `format --model <m> [--root <record>] [--type xml\|text\|json] [--file-name <name>]` | A format and its format mapping, with the data model as the `model` data source. |
+| `format --model <m> [--root <record>] [--type xml\|text\|json\|word] [--file-name <name>] [--footer <field>]` | A format and its format mapping, with the data model as the `model` data source. |
 | `derive --from <c>` | A configuration under `<c>`, with each of its components derived (`Base`), all content kept, and no changes yet. |
 
 - `--model` and `--from` take a file, or a configuration GUID or name in the index
@@ -286,6 +286,24 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   in `details.unbound`, for the user to bind in the ER format designer. A record field
   inside a record of the same type is left out (`details.skipped`). A `text` or `json`
   format gets an empty file element.
+- **A Word format** (`--type word`) gets a generated .docx template, stored in the format
+  (base64, as ER stores it) and also written next to the file (`details.template`):
+  - The format tree is the one Microsoft's Word formats use: an
+    `ERTextFormatExcelFileComponent` with one `ERTextFormatExcelRange` for each record
+    and list field (a list is vertical, bound to the model list) and one
+    `ERTextFormatExcelCell` for each other field, bound to it. Names are the model path
+    joined by `_` (`Lines_ItemId`).
+  - The template has a title, a two-column table for each record, a table with a
+    repeating row for each list (the fields of a record in a list are more columns), and
+    the root's own fields as "Label: value" lines. Each value is a content control whose
+    tag is the cell name, bound to the custom XML part `Report` (one element for each
+    range and cell). A list inside a list is left out (`details.skipped`).
+  - `--footer <field>` puts a record field of the root (for example `Company`) on one
+    line in the page footer.
+  - Numbers use `NumericFormat="#,##0.00"`. Boolean, enum and other cells that are not
+    text, number or date are not bound (`details.unbound`).
+  - To change the layout, edit the .docx in Word and keep the content controls (their
+    tags and data bindings), then load it in the ER format designer (Attachments).
 - `derive` gives the new components new GUIDs and keeps the GUIDs of format elements,
   so the bindings still apply. Formats, format mappings and data models take the new
   name; model mappings keep theirs. The parent's delta is not copied.
@@ -379,7 +397,7 @@ The CLI is at an early stage. These are on the roadmap but **do not exist yet**:
 - In a new model mapping: user input parameters, model enumerations, format data
   sources, joins, `'<Relations'` (reverse relations), validations, and import (to
   destination) mappings.
-- Elements of new text, JSON, Excel, Word and PDF formats.
+- Elements of new text, JSON, Excel and PDF formats. (A new Word format gets them from the model, with a template.)
 
 For these, tell the user that the change must be made in the ER designer, and offer to
 help plan it: which records, fields, elements, data sources and formulas it needs.

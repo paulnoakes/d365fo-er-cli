@@ -1,0 +1,181 @@
+using System.IO.Compression;
+using System.Text.Json;
+using System.Xml.Linq;
+using System.Xml.XPath;
+using D365FO.Er.Cli.Scaffolding;
+
+namespace D365FO.Er.Cli.Tests;
+
+/// <summary>
+/// Tests 'scaffold format --type word': the format tree must have the shape of Microsoft's
+/// Word formats, and the template's content controls must bind to its custom XML part by
+/// the ExcelRange names.
+/// </summary>
+public sealed class WordFormatTests : IDisposable
+{
+    private const string Model = """
+        { "records": [
+            { "name": "Confirmation", "root": true, "fields": [
+              { "name": "Title", "type": "string" },
+              { "name": "Document", "type": "record", "of": "Document" },
+              { "name": "Lines", "type": "list", "of": "Line" },
+              { "name": "Company", "type": "record", "of": "Company" } ] },
+            { "name": "Document", "fields": [ { "name": "SalesId", "type": "string" }, { "name": "Date", "type": "date" }, { "name": "Paid", "type": "boolean" } ] },
+            { "name": "Line", "fields": [
+              { "name": "ItemId", "type": "string" }, { "name": "Amount", "type": "real" },
+              { "name": "Item", "type": "record", "of": "Item" }, { "name": "Notes", "type": "list", "of": "Note" } ] },
+            { "name": "Item", "fields": [ { "name": "Name", "type": "string" } ] },
+            { "name": "Note", "fields": [ { "name": "Text", "type": "string" } ] },
+            { "name": "Company", "fields": [ { "name": "Name", "type": "string" }, { "name": "VATNumber", "type": "string" } ] } ] }
+        """;
+
+    private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    private static readonly XNamespace W15 = "http://schemas.microsoft.com/office/word/2012/wordml";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "d365fo-er-tests", "word", Guid.NewGuid().ToString("N"));
+    private readonly CliContext _context;
+
+    public WordFormatTests()
+    {
+        Directory.CreateDirectory(_root);
+        _context = new CliContext(IndexPath: Path.Combine(_root, "no-index.sqlite"));
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
+    }
+
+    private JsonElement Run(params string[] args) => JsonDocument.Parse(CliApp.Run(args, _context).ToJson()).RootElement;
+
+    private string ModelFile()
+    {
+        var spec = Path.Combine(_root, "model.json");
+        File.WriteAllText(spec, Model);
+        var json = Run("scaffold", "model", "--name", "Confirmation model", "--provider", "Test", "--spec", spec, "--out", _root + Path.DirectorySeparatorChar);
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        return json.GetProperty("data").GetProperty("file").GetString()!;
+    }
+
+    private JsonElement Word(params string[] more) =>
+        Run(["scaffold", "format", "--type", "word", "--model", ModelFile(), "--name", "Confirmation (Word)", "--provider", "Test",
+            "--out", _root + Path.DirectorySeparatorChar, .. more]);
+
+    private static XDocument Part(ZipArchive zip, string name)
+    {
+        using var stream = zip.GetEntry(name)!.Open();
+        return XDocument.Load(stream);
+    }
+
+    [Fact]
+    public void Word_format_has_ranges_cells_bindings_and_a_template_bound_by_range_names()
+    {
+        var json = Word("--footer", "Company");
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        var data = json.GetProperty("data");
+        var details = data.GetProperty("details");
+        var root = XDocument.Load(data.GetProperty("file").GetString()!).Root!;
+
+        Assert.Equal("ERComponentFormatTypeAttributeWord", root.Descendants("ERTextFormat").Single().Attribute("Type")!.Value);
+        var component = root.Descendants("ERTextFormatExcelFileComponent").Single();
+        Assert.NotNull(component.Attribute("AttachmentGuid"));
+        Assert.Equal("<descr/>Confirmation (Word)", component.Element("Attachment")!.Element("ERTextFormatExcelTemplate")!.Attribute("Filename")!.Value);
+
+        // The template is the last child, as base64.
+        var template = component.Elements().Last();
+        Assert.Equal("ERTextFormatExcelTemplate", template.Name.LocalName);
+        Assert.Equal("Confirmation (Word).docx", template.Attribute("Filename")!.Value);
+        var docx = Convert.FromBase64String(template.Element("Contents.")!.Value);
+        Assert.Equal(File.ReadAllBytes(details.GetProperty("template").GetString()!), docx);
+
+        // Ranges and cells: the list is a vertical range bound to the model list; fields of a record in a list are a nested range.
+        var ranges = component.Descendants("ERTextFormatExcelRange").ToDictionary(r => r.Attribute("ExcelRange")!.Value);
+        var cells = component.Descendants("ERTextFormatExcelCell").ToDictionary(r => r.Attribute("ExcelRange")!.Value);
+        Assert.Equal(["Document", "Lines", "Lines_Item", "Company"], ranges.Keys);
+        Assert.Equal("1", ranges["Lines"].Attribute("ReplicationDirection")!.Value);
+        Assert.Null(ranges["Document"].Attribute("ReplicationDirection"));
+        Assert.Equal(["Title", "Document_SalesId", "Document_Date", "Document_Paid", "Lines_ItemId", "Lines_Amount", "Lines_Item_Name", "Company_Name", "Company_VATNumber"], cells.Keys);
+
+        var bindings = root.Descendants("ERFormatComponentPropertyBinding").ToDictionary(b => b.Attribute("Component")!.Value, b => b);
+        string Binding(XElement e) => bindings[e.Attribute("ID.")!.Value].Attribute("ExpressionAsString")!.Value;
+        Assert.Equal("model.Lines", Binding(ranges["Lines"]));
+        Assert.Equal("model.Lines.Item.Name", Binding(cells["Lines_Item_Name"]));
+        Assert.Equal("ERExpressionRealItemValue", bindings[cells["Lines_Amount"].Attribute("ID.")!.Value].Element("Expression")!.Elements().Single().Name.LocalName);
+        Assert.False(bindings.ContainsKey(cells["Document_Paid"].Attribute("ID.")!.Value));
+        Assert.Equal("model.Document.Paid", details.GetProperty("unbound")[0].GetProperty("field").GetString());
+        Assert.Equal("model.Lines.Notes", details.GetProperty("skipped")[0].GetProperty("field").GetString());
+
+        // The template: every content control's tag is an ExcelRange name, and its XPath finds an element of the custom XML part.
+        using var zip = new ZipArchive(new MemoryStream(docx));
+        var custom = Part(zip, "customXml/item1.xml");
+        Assert.Equal(XName.Get("Report", "Report"), custom.Root!.Name);
+        var storeId = Part(zip, "customXml/itemProps1.xml").Root!.Attributes().Single(a => a.Name.LocalName == "itemID").Value;
+        var resolver = new System.Xml.XmlNamespaceManager(new System.Xml.NameTable());
+        resolver.AddNamespace("ns0", "Report");
+
+        var controls = new[] { "word/document.xml", "word/footer1.xml" }
+            .SelectMany(p => Part(zip, p).Descendants(W + "sdtPr"))
+            .Where(p => p.Element(W + "tag") is not null)
+            .ToList();
+        foreach (var c in controls)
+        {
+            var tag = c.Element(W + "tag")!.Attribute(W + "val")!.Value;
+            var binding = c.Element(W + "dataBinding") ?? c.Element(W15 + "dataBinding")!;
+            Assert.Equal(storeId, binding.Attribute(W + "storeItemID")!.Value);
+            var target = custom.XPathSelectElement(binding.Attribute(W + "xpath")!.Value, resolver);
+            Assert.True(target is not null, $"{tag}: {binding.Attribute(W + "xpath")!.Value}");
+            Assert.Equal(tag, target!.Name.LocalName);
+            Assert.True(cells.ContainsKey(tag) || ranges.ContainsKey(tag), tag);
+        }
+
+        // Every cell has a content control (the fields of a record in a list are more columns).
+        Assert.Equal(cells.Keys.Order(), controls.Select(c => c.Element(W + "tag")!.Attribute(W + "val")!.Value).Where(cells.ContainsKey).Order());
+
+        // The list is a repeating section; the company is in the footer.
+        var repeating = Part(zip, "word/document.xml").Descendants(W + "sdtPr").Single(p => p.Element(W15 + "repeatingSection") is not null);
+        Assert.Equal("Lines", repeating.Element(W + "tag")!.Attribute(W + "val")!.Value);
+        Assert.Equal("/ns0:Report[1]/ns0:Lines", repeating.Element(W15 + "dataBinding")!.Attribute(W + "xpath")!.Value);
+        Assert.Equal(["Company_Name", "Company_VATNumber"], Part(zip, "word/footer1.xml").Descendants(W + "tag").Select(t => t.Attribute(W + "val")!.Value));
+
+        // validate accepts the file, and every binding's tree matches its text.
+        var validate = Run("validate", data.GetProperty("file").GetString()!, "--aot", "off");
+        Assert.True(validate.GetProperty("data").GetProperty("valid").GetBoolean(), validate.ToString());
+        var check = Run("formula", "check", data.GetProperty("file").GetString()!).GetProperty("data");
+        Assert.Equal(check.GetProperty("formulas").GetInt32(), check.GetProperty("same").GetInt32());
+    }
+
+    [Fact]
+    public void Without_footer_there_is_no_footer_part()
+    {
+        var data = Word().GetProperty("data");
+        using var zip = new ZipArchive(File.OpenRead(data.GetProperty("details").GetProperty("template").GetString()!));
+        Assert.Null(zip.GetEntry("word/footer1.xml"));
+        Assert.Contains(Part(zip, "word/document.xml").Descendants(W + "tag"), t => t.Attribute(W + "val")!.Value == "Company_Name");
+    }
+
+    [Theory]
+    [InlineData("--footer", "Lines")]
+    [InlineData("--footer", "Title")]
+    [InlineData("--footer", "Nope")]
+    public void Footer_must_be_a_record_field(params string[] more)
+    {
+        var json = Word(more);
+        Assert.Equal("INVALID_ARGUMENT", json.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public void Footer_is_only_for_word()
+    {
+        var json = Run("scaffold", "format", "--type", "xml", "--footer", "Company", "--model", ModelFile(), "--name", "X", "--provider", "Test",
+            "--out", _root + Path.DirectorySeparatorChar);
+        Assert.Equal("INVALID_ARGUMENT", json.GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData("AmountExclTax", "Amount excl tax")]
+    [InlineData("VATNumber", "VAT number")]
+    [InlineData("ItemId", "Item id")]
+    [InlineData("Name", "Name")]
+    [InlineData("Postal Code", "Postal code")]
+    public void Label_splits_names_into_words(string name, string expected) => Assert.Equal(expected, Scaffolder.Label(name));
+}

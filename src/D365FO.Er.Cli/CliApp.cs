@@ -42,7 +42,7 @@ public static class CliApp
             "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
         ("validate", "d365fo-er validate <file> [--aot on|off] [--max-issues <n>]",
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
-        ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
+        ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
             "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one."),
         ("formula", "d365fo-er formula compile <text> [--model <file|id|name>] [--root <record>] [--types <file.json>] [--target <type>] | check <file> [--max-issues <n>]",
             "Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check)."),
@@ -237,7 +237,7 @@ public static class CliApp
                         ? null
                         : D365foAotTypes.Create(context.ToolRunner)),
                 "format" => Scaffolder.Format(options, Source(args, "model", context), args.Option("root"),
-                    (args.Option("type") ?? "xml").ToLowerInvariant(), args.Option("file-name")),
+                    (args.Option("type") ?? "xml").ToLowerInvariant(), args.Option("file-name"), args.Option("footer")),
                 _ => Scaffolder.Derive(options, Source(args, "from", context)),
             };
             return Envelope.Success(command, result);
