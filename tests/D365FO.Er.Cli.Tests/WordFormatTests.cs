@@ -146,6 +146,19 @@ public sealed class WordFormatTests : IDisposable
     }
 
     [Fact]
+    public void Text_controls_allow_carriage_returns()
+    {
+        var data = Word("--footer", "Company").GetProperty("data");
+        using var zip = new ZipArchive(File.OpenRead(data.GetProperty("details").GetProperty("template").GetString()!));
+        foreach (var part in new[] { "word/document.xml", "word/footer1.xml" })
+        {
+            var texts = Part(zip, part).Descendants(W + "sdtPr").Elements(W + "text").ToList();
+            Assert.NotEmpty(texts);
+            Assert.All(texts, t => Assert.Equal("1", t.Attribute(W + "multiLine")?.Value));
+        }
+    }
+
+    [Fact]
     public void Without_footer_there_is_no_footer_part()
     {
         var data = Word().GetProperty("data");

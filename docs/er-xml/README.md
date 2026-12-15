@@ -375,6 +375,9 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
   `ERFunctionalAreaTag` and `ERFeatureAreaTag`; they do not matter to Print management.
   ER cannot import a `draft` version: "It is not possible to import configuration in
   state Draft".
+- A Word plain-text content control needs `<w:text w:multiLine="1"/>` ("Allow carriage
+  returns") to show the line breaks of a value such as an address. Without it, Word
+  joins the lines with no break.
 - In the package, relation steps are named after the relation, for example
   `>Relations/CustTable_InvoiceAccount`; a name from an older release can differ from
   the relation name in the AOT today.
