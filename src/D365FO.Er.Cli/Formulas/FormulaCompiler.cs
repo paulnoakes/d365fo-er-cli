@@ -4,8 +4,13 @@ using System.Xml.Linq;
 namespace D365FO.Er.Cli.Formulas;
 
 /// <summary>A compiled formula: the root node (the child of &lt;Expression&gt;) and its type.</summary>
-public sealed record CompiledFormula(string Text, XElement Node, ErType Type)
+/// <param name="Known">The type of the result when <paramref name="Type"/> is Any or Numeric and the compiler can tell it, else Any.</param>
+/// <param name="Source">The data source path that a list or record result comes from (FIRSTORNULL(list) → list), or null.</param>
+public sealed record CompiledFormula(string Text, XElement Node, ErType Type, ErType Known = ErType.Any, IReadOnlyList<string>? Source = null)
 {
+    /// <summary>The best type the compiler knows for the result.</summary>
+    public ErType ResultType => Type is ErType.Any or ErType.Numeric && Known != ErType.Any ? Known : Type;
+
     /// <summary>The &lt;Expression&gt; element that holds the tree.</summary>
     public XElement Expression() => new("Expression", new XElement(Node));
 }
@@ -40,6 +45,33 @@ public sealed class FormulaCompiler(ITypeResolver resolver, IReadOnlyList<string
     /// <summary>A path as ER writes it in ItemPath: names joined by '/', a '/' in a name written as '\/'.</summary>
     public static string ItemPath(IEnumerable<string> names) => string.Join('/', names.Select(n => n.Replace("/", "\\/")));
 
+    /// <summary>Splits an ItemPath ('a/b\/c') into names ('a', 'b/c').</summary>
+    public static List<string> SplitItemPath(string path)
+    {
+        var names = new List<string>();
+        var current = new System.Text.StringBuilder();
+        for (var i = 0; i < path.Length; i++)
+        {
+            if (path[i] == '\\' && i + 1 < path.Length && path[i + 1] == '/')
+            {
+                current.Append('/');
+                i++;
+            }
+            else if (path[i] == '/')
+            {
+                names.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(path[i]);
+            }
+        }
+
+        names.Add(current.ToString());
+        return names;
+    }
+
     /// <summary>Compiles a formula.</summary>
     /// <param name="target">
     /// The type that the formula's result goes to (a model field, a format element). The root
@@ -61,7 +93,7 @@ public sealed class FormulaCompiler(ITypeResolver resolver, IReadOnlyList<string
             }
         }
 
-        return new CompiledFormula(text, bound.Node, bound.Type);
+        return new CompiledFormula(text, bound.Node, bound.Type, bound.Known, bound.Source);
     }
 
     private static XElement Node(string name, params object?[] content) => new(Prefix + name, content);
