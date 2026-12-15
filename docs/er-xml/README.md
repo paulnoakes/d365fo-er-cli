@@ -216,6 +216,23 @@ elements inside it:
   → `ERTextFormatExcelCell ExcelRange="..."`. `ExcelRange` is the **name** of a range in
   the template (an Excel named range, or the matching name in the Word template).
   `ReplicationDirection` on a range: 0 none, 1 vertical, 2 horizontal.
+- Word formats have `Type="ERComponentFormatTypeAttributeWord"` (newer files) or
+  `ERComponentFormatTypeAttributeExcel` (older ones). The file component has two
+  template elements: `Attachment/ERTextFormatExcelTemplate Filename="<descr/><format
+  name>"` (empty), and, as its **last child**, `ERTextFormatExcelTemplate
+  Filename="x.docx"` with the base64 file in `Contents.`. In a derived format the
+  template can be in the `Delta` only.
+- The Word template (from "Certificate of origin (Word)") has a custom XML part
+  `customXml/item1.xml` with the root `<Report xmlns="Report">` and one element for each
+  range and cell, named by its `ExcelRange` and nested as the ranges are. Its
+  `itemProps1.xml` gives the store item ID. Each value is a content control (`w:sdt`)
+  with `w:tag` = the cell's `ExcelRange` and `w:dataBinding w:xpath="/ns0:Report[1]/
+  ns0:Header[1]/ns0:rptHeader_Title[1]"` (`ns0` = `Report`). A list range is a
+  `w15:repeatingSection` with `w15:dataBinding` on the list element (no `[1]` at the
+  end), around a `w15:repeatingSectionItem` that holds the table row.
+- Format bindings in a Word format use full model paths, also for the cells of a list
+  (`model.X.GoodsItem.Price.NetCost`), not `@`. A range that is not a list has no
+  binding.
 
 ## Bindings and formulas (confirmed)
 

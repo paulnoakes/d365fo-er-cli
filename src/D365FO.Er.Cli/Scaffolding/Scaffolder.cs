@@ -55,6 +55,7 @@ public static partial class Scaffolder
         ["xml"] = "ERComponentFormatTypeAttributeXML",
         ["text"] = "ERComponentFormatTypeAttributeText",
         ["json"] = "ERComponentFormatTypeAttributeJSON",
+        ["word"] = "ERComponentFormatTypeAttributeWord",
     };
 
     // ------------------------------------------------------------------ data model
@@ -283,11 +284,16 @@ public static partial class Scaffolder
 
     // ------------------------------------------------------------------ format
 
-    public static object Format(ScaffoldOptions o, string modelFile, string? root, string type, string? fileName)
+    public static object Format(ScaffoldOptions o, string modelFile, string? root, string type, string? fileName, string? footer = null)
     {
         if (!FormatTypes.TryGetValue(type, out var formatType))
         {
-            throw new ScaffoldException("INVALID_ARGUMENT", "--type must be 'xml', 'text' or 'json'.");
+            throw new ScaffoldException("INVALID_ARGUMENT", "--type must be 'xml', 'text', 'json' or 'word'.");
+        }
+
+        if (footer is not null && type != "word")
+        {
+            throw new ScaffoldException("INVALID_ARGUMENT", "--footer is only for --type word.");
         }
 
         var m = ReadModel(modelFile);
@@ -304,7 +310,14 @@ public static partial class Scaffolder
             new XElement("FormattingParameters", new XElement("ERFormattingParameters")));
 
         var elements = 1;
-        if (type == "xml")
+        byte[]? docx = null;
+        var templateName = SafeFileName(fileName ?? o.Name) + ".docx";
+        if (type == "word")
+        {
+            (fileComponent, docx, var count) = WordFileComponent(m, record, fileName ?? o.Name, o.Name, templateName, footer, bindings, unbound, skipped);
+            elements = 1 + count;
+        }
+        else if (type == "xml")
         {
             var top = El("ERTextFormatXMLElement", ("ID.", NewElementId()), ("Name", XmlName(record)));
             var builder = new XmlBuilder(m, bindings, unbound, skipped);
@@ -336,18 +349,31 @@ public static partial class Scaffolder
             Version("ERFormatMappingVersion", "Mapping", mappingId, formatMapping, o),
         ]);
 
+        // The template also goes next to the file, to open in Word.
+        string? template = null;
+        if (docx is not null)
+        {
+            template = Path.ChangeExtension(file.Path, null) + ".docx";
+            File.WriteAllBytes(template, docx);
+        }
+
         return Result(file, o, m.Parent,
             [Component("Format", formatId, o.Name, null), Component("FormatMapping", mappingId, o.Name, null)], new
             {
+                template,
                 model = new { id = m.ModelId, name = m.ModelName, version = m.ModelVersion, root = record },
                 type,
                 elements,
                 bindings = bindings.Count,
                 unbound,
                 skipped,
-                note = type == "xml"
-                    ? "One XML element for each model field, bound to the field. Rename, remove and reorder elements in the ER format designer."
-                    : "The format has an empty file. Add its elements in the ER format designer.",
+                note = type switch
+                {
+                    "xml" => "One XML element for each model field, bound to the field. Rename, remove and reorder elements in the ER format designer.",
+                    "word" => "One Word content control for each model field, bound to it; a list is a table with a repeating row. "
+                        + "The template is stored in the format and written next to it. Change its layout in Word, then import it in the ER format designer (Attachments).",
+                    _ => "The format has an empty file. Add its elements in the ER format designer.",
+                },
             });
     }
 
