@@ -42,7 +42,7 @@ public static class CliApp
             "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
         ("validate", "d365fo-er validate <file> [--aot on|off] [--max-issues <n>]",
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
-        ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
+        ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--document-type <type>] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
             "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one."),
         ("formula", "d365fo-er formula compile <text> [--model <file|id|name>] [--root <record>] [--types <file.json>] [--target <type>] | check <file> [--max-issues <n>]",
             "Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check)."),
@@ -203,6 +203,30 @@ public static class CliApp
             return Envelope.Failure(command, "INVALID_ARGUMENT", "--status must be 'completed' or 'draft'.");
         }
 
+        // Print management lists an ER format for a document type only when its
+        // configuration has a business document type tag with the PrintMgmtDocumentType value.
+        var documentType = args.Option("document-type")?.Trim();
+        if (documentType is not null)
+        {
+            if (sub != "format")
+            {
+                return Envelope.Failure(command, "INVALID_ARGUMENT", "--document-type is only for scaffold format.");
+            }
+
+            if (!(args.Option("aot") ?? "on").Equals("off", StringComparison.OrdinalIgnoreCase)
+                && D365foAotTypes.Create(context.ToolRunner)?.EnumValues("PrintMgmtDocumentType") is { Count: > 0 } values)
+            {
+                var match = values.FirstOrDefault(v => v.Equals(documentType, StringComparison.OrdinalIgnoreCase));
+                if (match is null)
+                {
+                    return Envelope.Failure(command, "INVALID_ARGUMENT",
+                        $"'{documentType}' is not a value of PrintMgmtDocumentType. Values: {string.Join(", ", values)}.");
+                }
+
+                documentType = match;
+            }
+        }
+
         // Without --out, write to the output folder (D365FO_ER_OUT or the workspace file).
         // The end separator marks it as a folder, so that it is created when it does not exist.
         var output = args.Option("out");
@@ -222,7 +246,7 @@ public static class CliApp
         }
 
         var options = new ScaffoldOptions(name.Trim(), provider.Trim(), args.Option("provider-url"), args.Option("description"),
-            args.Option("country"), status, output, args.Option("language") ?? "en-us");
+            args.Option("country"), status, output, args.Option("language") ?? "en-us", documentType);
 
         try
         {

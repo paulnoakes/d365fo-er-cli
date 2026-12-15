@@ -30,7 +30,8 @@ public sealed class MappingScaffoldTests : IDisposable
             { "name": "Source", "object": "MyDP", "rdp": true },
             { "name": "Enums", "container": true },
             { "name": "NoYes", "parent": "Enums", "enum": "NoYes" },
-            { "name": "Cust", "table": "CustTable", "crossCompany": true },
+            { "name": "Cust", "tableRecords": "CustTable", "crossCompany": true },
+            { "name": "CustStatic", "table": "CustTable" },
             { "name": "$Header", "formula": "FIRSTORNULL(Source.getHeader)" },
             { "name": "$Lines", "formula": "WHERE(Source.getLines, Source.getLines.Show = Enums.NoYes.Yes)" },
             { "name": "$Name", "parent": "Enums", "formula": "@.NoYes.Yes = Enums.NoYes.No" },
@@ -48,7 +49,8 @@ public sealed class MappingScaffoldTests : IDisposable
             "Totals/Count": "'$ByQty'.aggregated.Count" },
           "types": {
             "Source/getHeader": "list", "Source/getHeader/InvoiceId": "string", "Source/getHeader/InvoiceDate": "date",
-            "Source/getLines": "list", "Source/getLines/Show": "enum", "Source/getLines/Amount": "real", "Source/getLines/Qty": "integer" } }
+            "Source/getLines": "list", "Source/getLines/Show": "enum", "Source/getLines/Amount": "real", "Source/getLines/Qty": "integer",
+            "CustStatic/find()": "record" } }
         """;
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "d365fo-er-tests", "mapping", Guid.NewGuid().ToString("N"));
@@ -104,7 +106,7 @@ public sealed class MappingScaffoldTests : IDisposable
         var json = Scaffold(Mapping);
         Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
         var data = json.GetProperty("data");
-        Assert.Equal(8, data.GetProperty("details").GetProperty("datasources").GetInt32());
+        Assert.Equal(9, data.GetProperty("details").GetProperty("datasources").GetInt32());
         Assert.Equal(9, data.GetProperty("details").GetProperty("bindings").GetInt32());
         Assert.Equal(["Lines/Qty"], data.GetProperty("details").GetProperty("unbound").EnumerateArray().Select(e => e.GetString()));
 
@@ -116,6 +118,7 @@ public sealed class MappingScaffoldTests : IDisposable
         Assert.Equal("EREmptyContainerDataSourceHandler", Item(root, "Enums").Name.LocalName);
         Assert.Equal("""<EREnumDataSourceHandler EnumName="NoYes" />""", Item(root, "NoYes").ToString());
         Assert.Equal("""<ERTableDataSourceHandler IsCrossCompany="1" Table="CustTable" />""", Item(root, "Cust").ToString());
+        Assert.Equal("""<ERTableDataSource Table="CustTable" />""", Item(root, "CustStatic").ToString());
         Assert.Equal("Enums", root.Descendants("ERModelItemDefinition")
             .Single(e => e.Descendants("ERModelItemValueDefinition").Single().Attribute("Name")!.Value == "NoYes").Attribute("ParentPath")!.Value);
 
@@ -140,6 +143,9 @@ public sealed class MappingScaffoldTests : IDisposable
         Assert.Equal("ERExpressionRealAdapter", Binding(root, "Lines/Amount").Element("Expression")!.Elements().Single().Name.LocalName);
         Assert.Equal("ERExpressionIntItemValue", Binding(root, "Totals/Count").Element("Expression")!.Elements().Single().Name.LocalName);
         Assert.Contains("ItemPath=\"$ByQty/grouped/Qty\"", Binding(root, "Totals/Qty").ToString());
+
+        // A group-by is a list of groups, so a list field is bound to it.
+        Assert.Equal("ERExpressionListItemValue", Binding(root, "Totals").Element("Expression")!.Elements().Single().Name.LocalName);
 
         // validate accepts the file, and every stored tree matches its text.
         var validate = Run("validate", file, "--aot", "off");
@@ -173,6 +179,7 @@ public sealed class MappingScaffoldTests : IDisposable
     [InlineData("""{ "datasources": [ { "name": "A", "table": "T" }, { "name": "A", "table": "U" } ] }""", "two data sources")]
     [InlineData("""{ "datasources": [ { "name": "A", "parent": "Nope", "table": "T" } ] }""", "is not a data source")]
     [InlineData("""{ "datasources": [ { "name": "A", "table": "T", "rdp": true } ] }""", "only for an object")]
+    [InlineData("""{ "datasources": [ { "name": "A", "table": "T", "crossCompany": true } ] }""", "only for a tableRecords")]
     [InlineData("""{ "datasources": [ { "name": "G", "groupBy": "L", "fields": [] } ] }""", "at least one field")]
     [InlineData("""{ "datasources": [ { "name": "G", "groupBy": "L", "fields": [ "X" ], "aggregations": [ { "field": "X", "function": "avg" } ] } ] }""", "unknown function")]
     [InlineData("""{ "bindings": { "Number": 1 } }""", "not empty")]
@@ -242,6 +249,8 @@ public sealed class MappingScaffoldTests : IDisposable
             { "datasources": [
                 { "name": "DP", "object": "MyDP", "rdp": true },
                 { "name": "Plain", "object": "MyDP" },
+                { "name": "Items", "table": "InventTable" },
+                { "name": "ItemRecords", "tableRecords": "InventTable" },
                 { "name": "$First", "formula": "FIRSTORNULL(DP.getLines)" } ] }
             """).RootElement);
         var tools = new FakeD365fo();
@@ -262,6 +271,14 @@ public sealed class MappingScaffoldTests : IDisposable
         Assert.Null(Type("DP/getLines/NoSuchField"));
         Assert.Null(Type("DP/getLines/>Relations/NoSuchRelation"));
         Assert.Equal(ErType.Real, Type("$First/Amount"));
+
+        // "Table" gives the static methods; "Table records" is a list of records.
+        Assert.Equal(ErType.Record, Type("Items"));
+        Assert.Equal(ErType.Record, Type("Items/find()"));
+        Assert.Equal(ErType.String, Type("Items/find()/NameAlias"));
+        Assert.Null(Type("Items/NameAlias"));
+        Assert.Equal(ErType.RecordList, Type("ItemRecords"));
+        Assert.Equal(ErType.String, Type("ItemRecords/NameAlias"));
 
         // Each object is read once.
         Assert.Single(tools.Calls, c => c == "get class MyDP --output json");

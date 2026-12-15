@@ -2,35 +2,74 @@
 
 > An AI-ready command-line toolkit for **Electronic Reporting (ER)** in Dynamics 365 Finance & Supply Chain Management.
 
-**Status: early days, built in public.** The CLI can read the summary of one exported ER configuration (`d365fo-er info`), show all of it as a readable tree (`decompile`), check it before import (`validate`), write new data models, mappings, formats and derived configurations to import (`scaffold`), and keep an index of your ER exports to find configurations, resolve their parents, data models and bases across files (`index`, `search`, `show`), and search inside them for model fields, format elements, data sources, formulas and functions (`find`). It is being built one small, working step at a time, and the commit history is meant to be readable as a learning log.
+**Status: early days, built in public.** The CLI reads, searches and checks exported ER
+configurations, and writes new ones to import: data models, model mappings, XML and Word
+formats, and derived configurations. It is built one small, working step at a time, and
+the commit history is meant to be readable as a learning log.
 
 ## Why
 
-ER configurations (data models, model mappings and formats) are built in the ER designer and exported as dense XML full of GUIDs and version references. That XML is hard for people to review and hard for AI agents to read or edit safely.
+ER configurations (data models, model mappings and formats) are built in the ER designer
+and exported as dense XML full of GUIDs and version references. That XML is hard for
+people to review and hard for AI agents to read or edit safely.
 
-`d365fo-er-cli` aims to make ER configurations:
+`d365fo-er-cli` makes ER configurations:
 
 - **Readable:** decompile an exported configuration into a clear tree of models, mappings, formats, bindings and formulas.
 - **Searchable:** find where a field is bound, or every formula that touches a data source.
-- **Checkable:** validate references, versions and bindings *before* importing into an environment.
+- **Checkable:** validate references, versions, bindings and formulas *before* you import into an environment.
+- **Writable:** generate new configurations from short JSON specs, so nobody hand-edits ER XML.
 - **Agent-friendly:** every command returns a stable JSON envelope, so tools such as GitHub Copilot, Claude Code and Copilot Studio (via MCP) can drive it.
 
-It is a sister project of [d365fo-cli](https://github.com/dynamics365ninja/d365fo-cli), which does the same job for X++ and AOT metadata, and it follows the same project shape.
+It is a sister project of [d365fo-cli](https://github.com/dynamics365ninja/d365fo-cli),
+which does the same job for X++ and AOT metadata, and it follows the same project shape.
 
-### Relationship with d365fo-cli
+## How it works
 
-`d365fo-er-cli` **depends on d365fo-cli**. ER data sources refer to AOT objects (tables,
-relations, classes, enums and extended data types), and d365fo-cli already keeps an index
-of them. So `d365fo-er` uses `d365fo` to look up and check those names, and does not keep
-a second AOT index. `d365fo-er` itself only knows about ER configurations.
+```mermaid
+flowchart LR
+    subgraph CREATE["Create a configuration"]
+        direction LR
+        SPEC["JSON specs<br/>model, mapping"] --> WRITE["d365fo-er scaffold<br/>model, mapping,<br/>format, derive"]
+        WRITE --> NEW["Configuration XML<br/>+ .docx template"]
+        NEW --> VAL["d365fo-er validate"]
+    end
 
-## Knowledge base
+    AOT[("d365fo-cli<br/>AOT index:<br/>tables, classes,<br/>enums, EDTs")]
 
-[`docs/er-xml/`](docs/er-xml/README.md) describes how ER configuration XML works: the
-file, components, data models, formats, bindings and formulas, derivation, and the enum
-codes. It is written in our own words from a study of Microsoft's published configurations
-and the ER engine (its enums and formula node types). It ships with the repository, so you do not need to download
-anything to read it.
+    subgraph STUDY["Study and check existing ones"]
+        direction LR
+        EXP["ER exports<br/>yours and Microsoft's"] --> IDX[("d365fo-er index")]
+        IDX --> READ["d365fo-er<br/>search, show, find,<br/>info, decompile,<br/>validate"]
+        READ --> JSON["JSON envelope<br/>for people and agents"]
+    end
+
+    VAL --> ER["D365 FSCM<br/>ER import, then<br/>Print management"]
+    AOT -. "types of fields<br/>and methods" .-> WRITE
+    AOT -. "AOT names" .-> READ
+    IDX -. "references to<br/>models and bases" .-> VAL
+```
+
+"Create a configuration" makes a new configuration to import. "Study and check
+existing ones" works on configurations that already exist, such as your exports and
+Microsoft's published configurations.
+
+- **Index.** `index add` reads a folder of ER exports once. Then `search`, `show` and
+  `find` work across files: a format's data model and base are resolved to the file that
+  holds them.
+- **Read.** `info` and `decompile` show one file; `find` looks for examples (a field, a
+  format element, a data source, a formula function) in all indexed configurations.
+- **Check.** `validate` checks references, versions, bindings, formulas and AOT names
+  before import.
+- **Write.** `scaffold` turns a JSON spec into a configuration file (version 1, completed).
+  For a model mapping it asks `d365fo` for the type of each table field and method, and
+  compiles each formula to the typed tree that ER stores. An error stops the write and
+  says where it is.
+- **d365fo-cli.** ER data sources refer to AOT objects, and d365fo-cli already keeps an
+  index of them. So `d365fo-er` asks `d365fo` and keeps no second AOT index.
+
+For the full flow, from two JSON specs to a Word sales order confirmation in Print
+management, see [EXAMPLE.md](EXAMPLE.md).
 
 ## Install
 
@@ -47,8 +86,9 @@ dotnet tool install --global d365fo-er-cli
 d365fo-er doctor
 ```
 
-`d365fo-er doctor` checks the CLI and d365fo-cli. It reports `"healthy": true` when
-the setup is complete. Each failed check has a `fix` that says what to do.
+`d365fo-er doctor` checks the CLI, d365fo-cli and the configuration index. It reports
+`"healthy": true` when the setup is complete. Each failed check has a `fix` that says
+what to do.
 
 ### Install from source
 
@@ -59,7 +99,7 @@ dotnet pack src/D365FO.Er.Cli --configuration Release --output artifacts
 dotnet tool install --global d365fo-er-cli --add-source artifacts
 ```
 
-To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-source artifacts`.
+To get a newer build, run `dotnet tool update --global d365fo-er-cli --add-source artifacts`.
 
 ## Commands
 
@@ -68,7 +108,7 @@ To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-s
 | `d365fo-er info <file>` | Read one exported ER configuration (the XML file from the ER workspace) and report its name, kind, version, status, parent configuration and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: data model records and fields with label texts, data sources, format elements with their properties and bindings (values, file names, enabled conditions, validation rules), model mapping bindings, import destinations, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration before import: references to other configurations and their versions (in the index), model mapping bindings against the data model, format mapping bindings against the format, data source parents, the data source names that formulas use, and the AOT names (tables, classes, enums, EDTs) in data sources, through `d365fo`. Reports errors, warnings and notes. |
-| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> ...` | Write a new configuration file (version 1) to import into ER: a data model from a JSON spec, a model mapping (with data sources and bindings from a JSON spec, typed through d365fo-cli) or a format for a data model (an XML format gets one element for each model field, a Word format one content control for each field in a generated .docx template, bound to it), or a configuration derived from another one, with each component derived. See the skill for all options. |
+| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> ...` | Write a new configuration file (version 1, completed) to import into ER: a data model from a JSON spec, a model mapping (with data sources and bindings from a JSON spec, typed through d365fo-cli) or a format for a data model (an XML format gets one element for each model field, a Word format one content control for each field in a generated .docx template, bound to it), or a configuration derived from another one, with each component derived. See the skill for all options. |
 | `d365fo-er formula compile <text> \| check <file>` | Compile a formula into the typed expression tree that ER stores next to its text, or list the formulas in a file whose text and tree do not agree. The compiler gives Microsoft's stored tree for 99.8% of the 4.2 million formulas in their configurations. |
 | `d365fo-er index add <folder>` | Add a folder of ER exports (searched recursively) to the configuration index. `index refresh` reads new and changed files again, `index status` lists the folders and counts, `index remove <folder>` drops a folder. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -78,11 +118,11 @@ To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-s
 | `d365fo-er version` | Show the CLI version. |
 | `d365fo-er help` | Show the commands. |
 
+### Output
+
 Every command prints one JSON envelope: `{ "ok": true, "command": "...", "data": { ... } }`
 on success, or `{ "ok": false, "command": "...", "error": { "code": "...", "message": "..." } }`
 on failure. The exit code is 0 on success and 1 on failure.
-
-Example (shortened):
 
 ```sh
 d365fo-er info "BACS (UK).xml"
@@ -102,6 +142,10 @@ d365fo-er info "BACS (UK).xml"
 }
 ```
 
+(Shortened.)
+
+### The configuration index
+
 A file holds only its own components. To see what a format is built on, index your
 exports once, then use `show`:
 
@@ -112,12 +156,24 @@ d365fo-er show "ISO20022 Credit Transfer (BE)"
 
 In the result, `parentChain` lists the configurations above it (here "ISO20022 Credit
 transfer" v61, then "Payment model" v43). In each component, `model`, `format` and
-`derivedFrom` give the configuration and file that hold the reference, and `found`
-says if that exact version is in the index (`exact`, `otherVersion` or `missing`).
+`derivedFrom` give the configuration and file that hold the reference, and `found` says
+if that exact version is in the index (`exact`, `otherVersion` or `missing`).
+
+To find examples inside the configurations:
+
+```sh
+d365fo-er find element EndToEndId            # XML elements named EndToEndId, with their paths
+d365fo-er find datasource CustInvoiceJour --kind Table
+d365fo-er find function DATEFORMAT           # configurations that call DATEFORMAT, with an example
+d365fo-er find formula NUMBERFORMAT --in "BACS (UK)"
+```
+
 The index is a SQLite file in `%LOCALAPPDATA%\d365fo-er-cli`; set `D365FO_ER_INDEX` to
 put it somewhere else. Indexing all 2,698 files of Microsoft's "GER Configurations - All"
-package takes about 30 seconds and makes an index of about 120 MB; a refresh with no
+package takes about 30 seconds and makes an index of about 120 MB. A refresh with no
 changes takes less than a second.
+
+### The output folder
 
 `scaffold` writes new configuration files to an output folder. Give each workspace (for
 example each customer's repository) a `.d365fo-er.json` file in its root:
@@ -131,15 +187,6 @@ path is relative to the file's folder. `D365FO_ER_OUT` wins over the file for on
 and `--out` wins over both for one command. With none of them, the output folder is the
 current folder. `d365fo-er doctor` shows the folder and where it comes from in its
 `output` check.
-
-To find examples inside the configurations:
-
-```sh
-d365fo-er find element EndToEndId            # XML elements named EndToEndId, with their paths
-d365fo-er find datasource CustInvoiceJour --kind Table
-d365fo-er find function DATEFORMAT           # configurations that call DATEFORMAT, with an example
-d365fo-er find formula NUMBERFORMAT --in "BACS (UK)"
-```
 
 ## Use with Claude Code
 
@@ -166,38 +213,43 @@ classes, enums, X++) to the `d365fo-cli` skill.
 The skill lives in [`skills/d365fo-er/SKILL.md`](skills/d365fo-er/SKILL.md). A test
 fails if its command table and `d365fo-er help` disagree, so add each new command to both.
 
+## Knowledge base
+
+[`docs/er-xml/`](docs/er-xml/README.md) describes how ER configuration XML works: the
+file, components, data models, formats, bindings and formulas, derivation, and the enum
+codes. It is written in our own words from a study of Microsoft's published
+configurations and the ER engine (its enums and formula node types). It ships with the
+repository, so you do not need to download anything to read it.
+
 ## Roadmap
 
-1. Project skeleton and a `version` command.
-2. Tests and CI.
+1. Project skeleton and a `version` command. **Done.**
+2. Tests and CI. **Done.**
 3. Read one exported ER configuration and report its name, type and version (`info`). **Done.**
-4. A `doctor` command that checks the CLI's setup, including that `d365fo` is installed
-   and its index is healthy (`doctor`). **Done.**
-5. A configuration index: `d365fo-er index add <folder>` catalogues a folder of ER exports.
-   **Done:** configurations, versions, parents and components, with `search` and
-   `show` to resolve a format's data model and base across files (5a); model fields,
-   format elements, data sources, formulas and functions of the newest versions, with
-   `find` to look for examples (5b). The folder can hold your own exports and, if you want them, Microsoft's
-   configurations from the LCS shared asset library ("GER Configurations - All"). Each
-   developer downloads that package from LCS; it is licensed Microsoft content, so it is
-   not shipped here.
-6. Decompile, search and validate. **Done:** `decompile` shows one configuration as a
-   readable tree (6a; search is `find`, from step 5). `validate` checks references,
-   versions, bindings and formulas, and the AOT names in data sources through `d365fo`
-   (6b).
-7. Scaffold new and derived configurations. **Done:** `scaffold model` (from a JSON spec),
-   `scaffold mapping`, `scaffold format` (an XML format generated from the model, with
-   bindings) and `scaffold derive`.
-8. Formulas, mappings and Word formats, to generate whole configurations. **In progress:**
-   a formula compiler, text to typed expression tree (`formula compile`, `formula check`;
-   8a, done), data sources and bindings in `scaffold mapping --spec` (8b, done), and
-   Word formats with a generated template, `scaffold format --type word` (8c, done).
-   Next: generate a whole configuration (model, mapping, Word format) and test it in ER.
+4. A `doctor` command that checks the setup, including that `d365fo` is installed and its
+   index is healthy. **Done.**
+5. A configuration index. **Done:** configurations, versions, parents and components,
+   with `search` and `show` (5a); model fields, format elements, data sources, formulas
+   and functions, with `find` (5b). The folder can hold your own exports and, if you want
+   them, Microsoft's configurations from the LCS shared asset library ("GER
+   Configurations - All"). Each developer downloads that package from LCS; it is licensed
+   Microsoft content, so it is not shipped here.
+6. Decompile and validate. **Done:** `decompile` (6a) and `validate`, with AOT names
+   checked through `d365fo` (6b).
+7. Scaffold new and derived configurations. **Done:** `scaffold model`, `scaffold
+   mapping`, `scaffold format` (XML) and `scaffold derive`.
+8. Formulas, mappings and Word formats, to generate whole configurations. **Done:** a formula compiler (`formula compile`, `formula check`; 8a, done), data
+   sources and bindings in `scaffold mapping --spec` (8b, done), and Word formats with a
+   generated template, `scaffold format --type word` (8c, done). A whole configuration
+   ([EXAMPLE.md](EXAMPLE.md)) is generated, imported and printed through Print
+   management.
 9. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
 
 ## Contributing
 
-Ideas, issues and sample (non-confidential) ER exports are welcome. Please don't upload configurations that contain customer data or licensed Microsoft content you aren't allowed to share.
+Ideas, issues and sample (non-confidential) ER exports are welcome. Please don't upload
+configurations that contain customer data or licensed Microsoft content you aren't
+allowed to share.
 
 ## License
 
@@ -205,4 +257,5 @@ Ideas, issues and sample (non-confidential) ER exports are welcome. Please don't
 
 ## Disclaimer
 
-This is an independent community project. It is not affiliated with or endorsed by Microsoft. Dynamics 365 is a trademark of Microsoft Corporation.
+This is an independent community project. It is not affiliated with or endorsed by
+Microsoft. Dynamics 365 is a trademark of Microsoft Corporation.

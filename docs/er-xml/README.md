@@ -287,7 +287,8 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
 | `ERModelEnumDataSourceHandler` | 1,214 | A data model enumeration |
 | `EREnumDataSourceHandler` | 730 | An application enum (`EnumName`) |
 | `ERUserParameterDataSourceHandler` | 624 | A user input parameter (`ExtendedDataTypeName`) |
-| `ERTableDataSourceHandler` | 604 | An application table (`Table`, `AskForQuery`, `IsCrossCompany`) |
+| `ERTableDataSourceHandler` | 604 | "Table records": the records of an application table, a record list (`Table`, `AskForQuery`, `IsCrossCompany`) |
+| `ERTableDataSource` | | "Table": an application table's static methods, for example `Tables.CompanyInfo.'find()'` (`Table`) |
 | `ERFormatEnumDataSourceHandler` | 594 | A format enumeration |
 | `ERClassDataSourceHandler` | 340 | An X++ class (`ClassName`) |
 | `ERObjectDataSourceHandler` | 276 | An X++ object (`ClassName`) |
@@ -342,7 +343,8 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
   parent) → `ValueDefinition/ERModelItemValueDefinition Name` → `ValueSource` → the
   handler, with attributes in name order: `ERObjectDataSourceHandler ClassName
   SRSAttributeSupport="1"`, `ERClassDataSourceHandler ClassName`,
-  `ERTableDataSourceHandler AskForQuery IsCrossCompany Table`, `EREnumDataSourceHandler
+  `ERTableDataSourceHandler AskForQuery IsCrossCompany Table` (Table records),
+  `ERTableDataSource Table` (Table, static methods), `EREnumDataSourceHandler
   EnumName`, `EREmptyContainerDataSourceHandler`, `ERModelExpressionItem
   ExpressionAsString SyntaxVersion="1"` with its `<Expression>`.
 - A group-by: `ERModelGroupByFunction ListToGroup` → `Aggregations/
@@ -357,9 +359,22 @@ table relation. Each item is `ValueDefinition/ERModelItemValueDefinition Name=".
   `SRSAttributeSupport="1"` that gives a table record is a **record list**
   (`ListItemValue ItemPath="ReportDataProvider/getSalesConfirmDetailsTmp"`), with no
   `()` in the path. Other methods have `()` in the path: `Tables/CompanyInfo/find()` is a
-  record (`DataContainerItemValue`). A table data source is a record list. Under a
+  record (`DataContainerItemValue`). A "Table records" data source is a record list; a "Table" data source
+  (`ERTableDataSource`) gives the static methods: `find()` on `ERTableDataSourceHandler`
+  is "Path not found" in ER. A group-by data source is a record list (one record for each
+  group): a list field is bound to it (`ListItemValue`), not a record field. Both were
+  found when the first generated mapping was imported. In the package, most table
+  handlers also have a `Path` attribute; ER accepts them without it. Under a
   record, `>Relations/<relation name>` is the related record; `<Relations/...` is a
   list of records that point to it.
+- Print management lists an ER format for a document type when the configuration has
+  `<Tags><ERClassList><Contents.><ERBusinessDocumentTypeTag TagId="<PrintMgmtDocumentType
+  value>" />` in `ERSolution`, after `Labels` and before `Vendor`
+  (`ERPrintMgmtReportFormatSubscriber.addFormatsByBusinessDocumentTypeTag`; free text
+  invoices also match by the model name "Invoice"). Microsoft's files also have
+  `ERFunctionalAreaTag` and `ERFeatureAreaTag`; they do not matter to Print management.
+  ER cannot import a `draft` version: "It is not possible to import configuration in
+  state Draft".
 - In the package, relation steps are named after the relation, for example
   `>Relations/CustTable_InvoiceAccount`; a name from an older release can differ from
   the relation name in the AOT today.

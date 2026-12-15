@@ -94,7 +94,7 @@ public sealed class ScaffoldCommandTests : IDisposable
         var root = Load(data);
         Assert.Equal("1", Attr(root, "Number"));
         Assert.Equal("1", Attr(root, "PublicVersionNumber"));
-        Assert.Equal("1", Attr(root, "VersionStatus"));
+        Assert.Equal("1", Attr(root, "VersionStatus")); // completed by default
         var solution = One(root, "ERSolution");
         Assert.Null(Attr(solution, "Base"));
         Assert.Equal("Test provider", Attr(One(root, "ERVendor"), "Name"));

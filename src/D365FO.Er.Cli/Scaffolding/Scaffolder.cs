@@ -24,6 +24,9 @@ public sealed class ScaffoldException(string code, string message, object? detai
 /// <param name="Status">"completed" or "draft".</param>
 /// <param name="Out">A file or a folder (a folder ends with a separator when it does not exist yet); null means the current folder.</param>
 /// <param name="Language">The language of labels.</param>
+/// <param name="DocumentType">A Print management document type (a PrintMgmtDocumentType value, such as
+/// SalesOrderConfirmation), written as a business document type tag. Print management lists an ER
+/// format for a document type only when its configuration has this tag.</param>
 public sealed record ScaffoldOptions(
     string Name,
     string Provider,
@@ -32,7 +35,8 @@ public sealed record ScaffoldOptions(
     string? Countries = null,
     string Status = "completed",
     string? Out = null,
-    string Language = "en-us");
+    string Language = "en-us",
+    string? DocumentType = null);
 
 /// <summary>
 /// Writes new ER configuration files: a data model, a model mapping or a format for a
@@ -172,13 +176,16 @@ public static partial class Scaffolder
                         : El("ERClassDataSourceHandler", ("ClassName", d.Value));
                     break;
                 case DataSourceKind.Table:
+                case DataSourceKind.TableRecords:
                     if (aot is not null && aot.Table(d.Value!) is null)
                     {
                         errors.Add(new(at, "AOT_NOT_FOUND", $"d365fo does not know the table '{d.Value}'."));
                     }
 
-                    handler = El("ERTableDataSourceHandler", ("AskForQuery", d.AskForQuery ? "1" : null),
-                        ("IsCrossCompany", d.CrossCompany ? "1" : null), ("Table", d.Value));
+                    handler = d.Kind == DataSourceKind.Table
+                        ? El("ERTableDataSource", ("Table", d.Value))
+                        : El("ERTableDataSourceHandler", ("AskForQuery", d.AskForQuery ? "1" : null),
+                            ("IsCrossCompany", d.CrossCompany ? "1" : null), ("Table", d.Value));
                     break;
                 case DataSourceKind.Enum:
                     handler = El("EREnumDataSourceHandler", ("EnumName", d.Value));
@@ -670,6 +677,12 @@ public static partial class Scaffolder
         if (labels.Count > 0)
         {
             solution.Add(new XElement("Labels", new XElement("ERClassList").WithContents(labels)));
+        }
+
+        if (o.DocumentType is { } documentType)
+        {
+            solution.Add(new XElement("Tags", new XElement("ERClassList")
+                .WithContents([El("ERBusinessDocumentTypeTag", ("TagId", documentType))])));
         }
 
         solution.Add(new XElement("Vendor", El("ERVendor", ("Name", o.Provider), ("Url", o.ProviderUrl))));

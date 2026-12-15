@@ -198,6 +198,12 @@ public sealed class D365foAotTypes(IToolRunner tools, string d365fo) : IAotTypes
         }
     }
 
+    /// <summary>The value names of an enum, or null when d365fo does not know it.</summary>
+    public IReadOnlyList<string>? EnumValues(string name) =>
+        Run(["get", "enum", name, "--output", "json"]) is { } data
+            ? [.. Array(data, "EnumValues").Select(v => Str(v, "Name")).OfType<string>()]
+            : null;
+
     private JsonElement? Run(IReadOnlyList<string> arguments)
     {
         var result = tools.Run(d365fo, arguments, Timeout);
