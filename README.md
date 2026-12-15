@@ -29,7 +29,7 @@ a second AOT index. `d365fo-er` itself only knows about ER configurations.
 [`docs/er-xml/`](docs/er-xml/README.md) describes how ER configuration XML works: the
 file, components, data models, formats, bindings and formulas, derivation, and the enum
 codes. It is written in our own words from a study of Microsoft's published configurations
-and the ER engine's enums. It ships with the repository, so you do not need to download
+and the ER engine (its enums and formula node types). It ships with the repository, so you do not need to download
 anything to read it.
 
 ## Install
@@ -69,6 +69,7 @@ To pick up a newer build, run `dotnet tool update --global d365fo-er-cli --add-s
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: data model records and fields with label texts, data sources, format elements with their properties and bindings (values, file names, enabled conditions, validation rules), model mapping bindings, import destinations, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration before import: references to other configurations and their versions (in the index), model mapping bindings against the data model, format mapping bindings against the format, data source parents, the data source names that formulas use, and the AOT names (tables, classes, enums, EDTs) in data sources, through `d365fo`. Reports errors, warnings and notes. |
 | `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> ...` | Write a new configuration file (version 1) to import into ER: a data model from a JSON spec, a model mapping or a format for a data model (an XML format gets one element for each model field, bound to it), or a configuration derived from another one, with each component derived. See the skill for all options. |
+| `d365fo-er formula compile <text> \| check <file>` | Compile a formula into the typed expression tree that ER stores next to its text, or list the formulas in a file whose text and tree do not agree. The compiler gives Microsoft's stored tree for 99.8% of the 4.2 million formulas in their configurations. |
 | `d365fo-er index add <folder>` | Add a folder of ER exports (searched recursively) to the configuration index. `index refresh` reads new and changed files again, `index status` lists the folders and counts, `index remove <folder>` drops a folder. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
 | `d365fo-er show <id\|name> [--version <n>]` | Show one configuration: its versions in the index, its parent chain, the configurations derived from it, and its components, with each data model, format and base resolved to the configuration and file that holds it. |
@@ -187,7 +188,11 @@ fails if its command table and `d365fo-er help` disagree, so add each new comman
 7. Scaffold new and derived configurations. **Done:** `scaffold model` (from a JSON spec),
    `scaffold mapping`, `scaffold format` (an XML format generated from the model, with
    bindings) and `scaffold derive`.
-8. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
+8. Formulas, mappings and Word formats, to generate whole configurations. **In progress:**
+   a formula compiler, text to typed expression tree (`formula compile`, `formula check`;
+   8a). Next: data sources and bindings in `scaffold mapping` (8b), and Word formats with a
+   generated template (8c).
+9. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
 
 ## Contributing
 
