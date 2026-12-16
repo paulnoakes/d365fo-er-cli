@@ -1,6 +1,6 @@
 {
   "name": "d365fo-er",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Electronic Reporting (ER) skills for Dynamics 365 Finance & Supply Chain Management, powered by the d365fo-er CLI.",
   "author": {
     "name": "Paul Noakes",
