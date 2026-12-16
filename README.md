@@ -213,9 +213,12 @@ is on your PATH. Claude runs it through its shell tool and reads the JSON output
 Install the d365fo-cli skills as well: the `d365fo-er` skill hands AOT questions (tables,
 classes, enums, X++) to the `d365fo-cli` skill.
 
-The plugin is in [`plugin/`](plugin), and the skill in
-[`plugin/skills/d365fo-er/SKILL.md`](plugin/skills/d365fo-er/SKILL.md). A test fails if
-the skill's command table and `d365fo-er help` disagree, so add each new command to both.
+The plugin is in [`plugin/`](plugin). The entry skill,
+[`plugin/skills/d365fo-er/SKILL.md`](plugin/skills/d365fo-er/SKILL.md), has the setup,
+the rules and the command table, and routes to five topic skills in `plugin/skills/`
+(`er-reading`, `er-scaffolding`, `er-word-formats`, `er-formulas`, `er-flatten`). Tests
+fail if the command table and `d365fo-er help` disagree, or if a topic skill is missing
+from the routing table, so add each new command and topic to both.
 
 ## Knowledge base
 
@@ -247,7 +250,9 @@ repository, so you do not need to download anything to read it.
    generated template, `scaffold format --type word` (8c, done). A whole configuration
    ([EXAMPLE.md](EXAMPLE.md)) is generated, imported and printed through Print
    management.
-9. Topic skills for agents (the top-level Claude skill is already in place), then an MCP adapter.
+9. Topic skills for agents, then an MCP adapter. **Done:** the `d365fo-er` skill is the
+   entry point (setup, rules, commands) and routes to five topic skills: `er-reading`,
+   `er-scaffolding`, `er-word-formats`, `er-formulas` and `er-flatten`.
 
 ## Releases
 
