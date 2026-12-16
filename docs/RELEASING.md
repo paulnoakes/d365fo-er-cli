@@ -3,7 +3,7 @@
 A release puts the CLI on [NuGet](https://www.nuget.org/packages/d365fo-er-cli) as the
 .NET tool `d365fo-er-cli`, and makes a GitHub release with the package. The Claude Code
 plugin is released from the same version: its users get the new skill when the version
-in `.claude-plugin/plugin.json` changes.
+in `plugin/.claude-plugin/plugin.json` changes.
 
 ## One-time setup
 
@@ -27,7 +27,7 @@ permanent. If no publish succeeds in that time, restart the period on nuget.org.
 
 1. Set the new version in two places, in a pull request:
    - `<Version>` in [`Directory.Build.props`](../Directory.Build.props)
-   - `"version"` in [`.claude-plugin/plugin.json`](../.claude-plugin/plugin.json)
+   - `"version"` in [`plugin/.claude-plugin/plugin.json`](../plugin/.claude-plugin/plugin.json)
 2. After the pull request is merged, tag the merge commit on `main` and push the tag:
 
    ```sh
@@ -61,12 +61,21 @@ d365fo-er version
 ## The Claude plugin directory
 
 To list the plugin in Anthropic's plugin directory
-([claude.ai/directory](https://claude.ai/directory)), submit this repository once at
-[claude.ai/directory/manage](https://claude.ai/directory/manage) as a **Plugin bundle**
-(this needs a paid claude.ai plan). Before you submit, run:
+([claude.ai/directory](https://claude.ai/directory)), submit it once at
+[claude.ai/directory/manage](https://claude.ai/directory/manage) as a **Plugin bundle**,
+with **plugin path** `plugin` (this needs a paid claude.ai plan). Before you submit, run:
 
 ```sh
-claude plugin validate --strict .
+claude plugin validate --strict plugin
 ```
+
+The plugin is in its own folder because the directory accepts no code, scripts or build
+files from a community plugin. `plugin/` holds only the manifest, the icon, the skill, a
+README and the license; a test fails if another kind of file is put there. The
+marketplace manifest (`.claude-plugin/marketplace.json`, for `/plugin marketplace add`)
+stays at the repository root and points to `./plugin`.
+
+The icon (`plugin/.claude-plugin/icon.png`) becomes the listing icon the first time the
+plugin is saved in the portal. A later change does not change the listing icon.
 
 Anthropic scans and reviews each new version before it is listed.
