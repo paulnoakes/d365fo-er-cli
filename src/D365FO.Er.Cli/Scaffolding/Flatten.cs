@@ -102,7 +102,7 @@ public sealed record FlattenSpec(
             FilePath(Text(model, "file", "\"model\"")), Text(model, "name", "\"model\""),
             FilePath(Text(mapping, "file", "\"mapping\"")), mapping.ValueKind == JsonValueKind.Object ? Optional(mapping, "component") : null,
             Text(mapping, "name", "\"mapping\""), list,
-            root.TryGetProperty("removeEmbeddedFonts", out var fonts) && fonts.ValueKind == JsonValueKind.True,
+            !(root.TryGetProperty("removeEmbeddedFonts", out var fonts) && fonts.ValueKind == JsonValueKind.False),
             languages, modelLabels);
     }
 }
@@ -423,7 +423,7 @@ public static partial class Scaffolder
                 SetAttr(copy, "DateTime", Now());
                 SetAttr(copy, "Description", o.Description ?? "Flattened by d365fo-er scaffold");
                 SetAttr(inner, "Name", f.Name);
-                if (spec.RemoveEmbeddedFonts)
+                if (spec.RemoveEmbeddedFonts && !o.KeepEmbeddedFonts)
                 {
                     foreach (var contents in copy.Descendants("ERTextFormatExcelTemplate").Elements("Contents.")
                                  .Where(c => (Attr(c.Parent, "Filename") ?? "").EndsWith(".docx", StringComparison.OrdinalIgnoreCase) && c.Value.Length > 0)
