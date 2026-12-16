@@ -33,8 +33,8 @@ permanent. If no publish succeeds in that time, restart the period on nuget.org.
    ```sh
    git switch main
    git pull --ff-only
-   git tag v0.2.0
-   git push origin v0.2.0
+   git tag v0.3.0
+   git push origin v0.3.0
    ```
 
 3. The **Release** workflow then:
@@ -54,7 +54,7 @@ d365fo-er version
 
 | What happens | What to do |
 |---|---|
-| "The tag must be v&lt;Version&gt;" | Set both versions to the tag's version in a pull request, then delete the tag (`git push origin :refs/tags/v0.2.0`, `git tag -d v0.2.0`) and tag again. |
+| "The tag must be v&lt;Version&gt;" | Set both versions to the tag's version in a pull request, then delete the tag (`git push origin :refs/tags/v0.3.0`, `git tag -d v0.3.0`) and tag again. |
 | NuGet login fails | Check that the policy names `paulnoakes`, `d365fo-er-cli` and `release.yml`, that it is active, and that `NUGET_USER` is your nuget.org user name. |
 | The version is already on nuget.org | The push skips it (`--skip-duplicate`). A version can be published once only, so raise the version. |
 
