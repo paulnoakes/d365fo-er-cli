@@ -173,6 +173,19 @@ public sealed class FormulaCompilerTests
     }
 
     [Fact]
+    public void Format_arguments_are_strings_so_an_if_gets_a_string_adapter()
+    {
+        // As ER stores FORMAT("%1%2", model.Name, IF(...)): the IF is wrapped in a StringAdapter.
+        var tree = Tree("FORMAT(\"%1%2\", model.Name, IF(model.Paid, \",\" & model.Name, \"\"))");
+        Assert.Contains("StringAdapter\n", tree);
+        Assert.Contains("GenericIf", tree);
+        Assert.DoesNotContain("StringAdapter", Tree("FORMAT(\"%1\", model.Name)"));
+        // A number is not a string: ER needs TEXT() around it.
+        Fails("FORMAT(\"%1\", model.Total)");
+        Assert.DoesNotContain("Adapter", Tree("FORMAT(\"%1\", TEXT(model.Total))"));
+    }
+
+    [Fact]
     public void The_result_of_arithmetic_gets_an_adapter_of_its_number_kind()
     {
         Assert.Contains("IntAdapter", Tree("NUMBERFORMAT(COUNT(model.Lines) + 1, \"0\")"));

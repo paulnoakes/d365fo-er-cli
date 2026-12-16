@@ -120,7 +120,7 @@ public static class Functions
         F("PADLEFT", "StringPadLeft", ErType.String, ("Input", S), ("Length", I), ("Padding", S)),
         F("CHAR", "StringChar", ErType.String, ("Input", I)),
         V("CONCATENATE", "StringConcatenate", ErType.String, S),
-        V("FORMAT", "StringFormat", ErType.String, A),
+        V("FORMAT", "StringFormat", ErType.String, S),
         F("CONTAINS", "BooleanContains", ErType.Boolean, ("Input", S), ("SearchString", S)),
         F("STARTSWITH", "BooleanStartsWith", ErType.Boolean, ("Input", S), ("SearchString", S)),
         F("ENDSWITH", "BooleanEndsWith", ErType.Boolean, ("Input", S), ("SearchString", S)),
