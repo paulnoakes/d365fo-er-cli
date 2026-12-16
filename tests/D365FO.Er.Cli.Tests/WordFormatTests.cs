@@ -184,6 +184,37 @@ public sealed class WordFormatTests : IDisposable
     }
 
     [Fact]
+    public void Template_writes_the_docx_of_a_format_named_after_the_configuration()
+    {
+        var data = Word().GetProperty("data");
+        var format = data.GetProperty("file").GetString()!;
+        var expected = File.ReadAllBytes(data.GetProperty("details").GetProperty("template").GetString()!);
+        var folder = Path.Combine(_root, "templates");
+
+        var json = Run("template", format, "--out", folder);
+        Assert.True(json.GetProperty("ok").GetBoolean(), json.ToString());
+        var written = json.GetProperty("data").GetProperty("templates")[0].GetProperty("file").GetString()!;
+        Assert.Equal(Path.Combine(folder, "Confirmation (Word).docx"), written);
+        Assert.Equal(expected, File.ReadAllBytes(written));
+
+        // An existing file is not overwritten; a file without a format is refused.
+        Assert.Equal("FILE_EXISTS", Run("template", format, "--out", folder).GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("NOT_A_FORMAT", Run("template", ModelFile()).GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(0, json.GetProperty("data").GetProperty("templates")[0].GetProperty("placeholdersFilled").GetInt32());
+
+        // With --placeholders on, each bound text control and its custom XML element get a sample value.
+        var filled = Run("template", format, "--out", Path.Combine(_root, "filled"), "--placeholders", "on").GetProperty("data").GetProperty("templates")[0];
+        Assert.True(filled.GetProperty("placeholdersFilled").GetInt32() > 0, filled.ToString());
+        using var zip = new ZipArchive(File.OpenRead(filled.GetProperty("file").GetString()!));
+        var xml = Part(zip, "customXml/item1.xml").Descendants().Where(e => !e.HasElements).ToDictionary(e => e.Name.LocalName, e => e.Value);
+        Assert.Equal("[Sales id]", xml["Document_SalesId"]);
+        var controls = Part(zip, "word/document.xml").Descendants(W + "sdt")
+            .Where(c => c.Element(W + "sdtPr")?.Element(W + "tag")?.Attribute(W + "val")?.Value == "Document_SalesId");
+        Assert.All(controls, c => Assert.Equal("[Sales id]", string.Concat(c.Element(W + "sdtContent")!.Descendants(W + "t").Select(t => t.Value))));
+        Assert.Equal("INVALID_ARGUMENT", Run("template", format, "--placeholders", "x").GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
     public void Without_footer_there_is_no_footer_part()
     {
         var data = Word().GetProperty("data");

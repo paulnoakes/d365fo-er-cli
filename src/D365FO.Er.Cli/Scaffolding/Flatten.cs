@@ -32,7 +32,8 @@ public sealed record FlattenSpec(
     IReadOnlyList<FlattenFormat> Formats,
     bool RemoveEmbeddedFonts,
     IReadOnlyList<string>? Languages = null,
-    bool ModelLabels = true)
+    bool ModelLabels = true,
+    bool Placeholders = false)
 {
     public static FlattenSpec Load(string path)
     {
@@ -103,7 +104,8 @@ public sealed record FlattenSpec(
             FilePath(Text(mapping, "file", "\"mapping\"")), mapping.ValueKind == JsonValueKind.Object ? Optional(mapping, "component") : null,
             Text(mapping, "name", "\"mapping\""), list,
             !(root.TryGetProperty("removeEmbeddedFonts", out var fonts) && fonts.ValueKind == JsonValueKind.False),
-            languages, modelLabels);
+            languages, modelLabels,
+            root.TryGetProperty("placeholders", out var ph) && ph.ValueKind == JsonValueKind.True);
     }
 }
 
@@ -423,13 +425,21 @@ public static partial class Scaffolder
                 SetAttr(copy, "DateTime", Now());
                 SetAttr(copy, "Description", o.Description ?? "Flattened by d365fo-er scaffold");
                 SetAttr(inner, "Name", f.Name);
-                if (spec.RemoveEmbeddedFonts && !o.KeepEmbeddedFonts)
+                var removeFonts = spec.RemoveEmbeddedFonts && !o.KeepEmbeddedFonts;
+                if (removeFonts || spec.Placeholders)
                 {
                     foreach (var contents in copy.Descendants("ERTextFormatExcelTemplate").Elements("Contents.")
                                  .Where(c => (Attr(c.Parent, "Filename") ?? "").EndsWith(".docx", StringComparison.OrdinalIgnoreCase) && c.Value.Length > 0)
                                  .ToList())
                     {
-                        var (docx, removed) = EmbeddedFonts.Remove(Convert.FromBase64String(contents.Value));
+                        var (docx, removed) = removeFonts
+                            ? EmbeddedFonts.Remove(Convert.FromBase64String(contents.Value))
+                            : (Convert.FromBase64String(contents.Value), 0L);
+                        if (spec.Placeholders)
+                        {
+                            docx = WordPlaceholders.Fill(docx).Docx;
+                        }
+
                         contents.Value = Convert.ToBase64String(docx);
                         fontBytes += removed;
                     }

@@ -91,6 +91,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
+| `d365fo-er template <file> [--out <folder>] [--placeholders on\|off]` | Write the template files (.docx, .xlsx) of a format configuration to disk, to edit in Word or Excel. With `--placeholders on`, each bound Word text control and its custom XML element get a sample value (`[Label]`) instead of Word's placeholder, which shows only in Design Mode. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
 | `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--placeholders on\|off] [--embedded-fonts remove\|keep] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one, or (`flatten`) a model, a model mapping and its formats copied into new configurations that keep only what the formats use. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
@@ -357,6 +358,9 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     parents in the index first (`index add`), because a derived model often has no
     labels of its own. `labelsNotFound` lists labels that no configuration of the chain
     holds; they stay references, as in the source.
+  - `"placeholders": true` puts sample values (`[Label]`) in the bound text controls of
+    Word templates, as `template --placeholders on` does. Default: templates are copied
+    as they are.
   - `labels.languages` copies only those languages (default: all). A derived model can
     carry Microsoft's 60+ languages, which makes the model file large.
   - `labels.model: false` copies no captions or descriptions of model records and fields
