@@ -29,7 +29,10 @@ that you installed, and reads its JSON output.
   does and how it works.
 - [EXAMPLE.md](https://github.com/paulnoakes/d365fo-er-cli/blob/main/EXAMPLE.md): a Word
   sales order confirmation, from two JSON specs to Print management.
-- [The skill](skills/d365fo-er/SKILL.md).
+- [The entry skill](skills/d365fo-er/SKILL.md) and its topic skills:
+  [reading](skills/er-reading/SKILL.md), [scaffolding](skills/er-scaffolding/SKILL.md),
+  [Word formats](skills/er-word-formats/SKILL.md), [formulas](skills/er-formulas/SKILL.md),
+  [flatten](skills/er-flatten/SKILL.md).
 
 This is an independent community project. It is not affiliated with or endorsed by
 Microsoft. Dynamics 365 is a trademark of Microsoft Corporation.

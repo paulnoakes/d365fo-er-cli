@@ -58,6 +58,32 @@ public partial class SkillTests
     }
 
     [Fact]
+    public void Each_topic_skill_has_front_matter_and_is_in_the_routing_table()
+    {
+        var skills = Path.Combine(RepoRoot, "plugin", "skills");
+        var entry = File.ReadAllText(Path.Combine(skills, "d365fo-er", "SKILL.md"));
+        var topics = Directory.GetDirectories(skills).Select(Path.GetFileName).Where(n => n != "d365fo-er").ToList();
+        Assert.NotEmpty(topics);
+        foreach (var topic in topics)
+        {
+            var text = File.ReadAllText(Path.Combine(skills, topic!, "SKILL.md"));
+            Assert.StartsWith("---\n", text.ReplaceLineEndings("\n"));
+            Assert.Contains($"name: {topic}\n", text.ReplaceLineEndings("\n"));
+            Assert.Contains("\ndescription: ", text.ReplaceLineEndings("\n"));
+            Assert.Contains($"**{topic}**", entry);
+        }
+
+        // Every topic that a skill names exists.
+        foreach (var file in Directory.GetFiles(skills, "SKILL.md", SearchOption.AllDirectories))
+        {
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(file), @"\*\*(er-[a-z-]+)\*\*"))
+            {
+                Assert.True(Directory.Exists(Path.Combine(skills, m.Groups[1].Value)), $"{file} names {m.Groups[1].Value}, which does not exist.");
+            }
+        }
+    }
+
+    [Fact]
     public void Plugin_manifest_version_matches_cli_version()
     {
         var manifest = JsonDocument.Parse(
