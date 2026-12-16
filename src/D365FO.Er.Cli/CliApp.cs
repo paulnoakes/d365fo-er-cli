@@ -40,6 +40,8 @@ public static class CliApp
             "Read one exported ER configuration and report its name, kind, version, parent and components."),
         ("decompile", "d365fo-er decompile <file> [--component <kind|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]",
             "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
+        ("template", "d365fo-er template <file> [--out <folder>] [--placeholders on|off]",
+            "Write the template files (.docx, .xlsx) of a format configuration to disk, to edit in Word or Excel; with --placeholders on, bound Word content controls get sample values."),
         ("validate", "d365fo-er validate <file> [--aot on|off] [--max-issues <n>]",
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
         ("scaffold", "d365fo-er scaffold model|mapping|format|derive|flatten --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--document-type <type>] [--placeholders on|off] [--embedded-fonts remove|keep] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
@@ -77,6 +79,7 @@ public static class CliApp
         return command switch
         {
             "info" => Info(rest),
+            "template" => Template(rest),
             "decompile" => Decompile(rest, context),
             "validate" => Validate(rest, context),
             "scaffold" => Scaffold(rest, context),
@@ -108,6 +111,30 @@ public static class CliApp
         catch (ConfigurationReadException ex)
         {
             return Envelope.Failure("info", ex.Code, ex.Message);
+        }
+    }
+
+    private static Envelope Template(Arguments args)
+    {
+        if (args.Positional.Count < 1 || string.IsNullOrWhiteSpace(args.Positional[0]))
+        {
+            return Envelope.Failure("template", "MISSING_ARGUMENT",
+                "Give the path of an exported ER format configuration: d365fo-er template <file> [--out <folder>]");
+        }
+
+        try
+        {
+            var placeholders = (args.Option("placeholders") ?? "off").ToLowerInvariant();
+            if (placeholders is not ("on" or "off"))
+            {
+                return Envelope.Failure("template", "INVALID_ARGUMENT", "Use --placeholders on|off.");
+            }
+
+            return Envelope.Success("template", TemplateExport.Write(args.Positional[0], args.Option("out"), placeholders == "on"));
+        }
+        catch (ConfigurationReadException ex)
+        {
+            return Envelope.Failure("template", ex.Code, ex.Message);
         }
     }
 
