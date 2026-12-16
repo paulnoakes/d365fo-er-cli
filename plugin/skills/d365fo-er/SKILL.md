@@ -243,7 +243,9 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 
   Types: `string`, `integer`, `int64`, `real`, `boolean`, `date`, `datetime`, `time`,
   `guid`, `container`, `enum`, `record`, `list` (a record list). `enum`, `record` and
-  `list` need `of`. A `label` becomes an ER label in `--language`. Names cannot hold
+  `list` need `of`. A `label` becomes an ER label in `--language`; an application label
+  (`@SYS4376`, `@Module:LabelId`) stays a reference that ER looks up at run time in the
+  user's language, with no ER label written. It must exist in a deployed model. Names cannot hold
   `/ \ . ' "`.
 - **A mapping spec** gives the data sources and the bindings of `scaffold mapping`:
 
