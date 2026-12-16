@@ -30,7 +30,7 @@ which does the same job for X++ and AOT metadata, and it follows the same projec
 flowchart LR
     subgraph CREATE["Create a configuration"]
         direction LR
-        SPEC["JSON specs<br/>model, mapping"] --> WRITE["d365fo-er scaffold<br/>model, mapping,<br/>format, derive"]
+        SPEC["JSON specs<br/>model, mapping"] --> WRITE["d365fo-er scaffold<br/>model, mapping,<br/>format, derive,<br/>flatten"]
         WRITE --> NEW["Configuration XML<br/>+ .docx template"]
         NEW --> VAL["d365fo-er validate"]
     end
@@ -110,7 +110,7 @@ To get a newer build, run `dotnet tool update --global d365fo-er-cli --add-sourc
 | `d365fo-er info <file>` | Read one exported ER configuration (the XML file from the ER workspace) and report its name, kind, version, status, parent configuration and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: data model records and fields with label texts, data sources, format elements with their properties and bindings (values, file names, enabled conditions, validation rules), model mapping bindings, import destinations, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration before import: references to other configurations and their versions (in the index), model mapping bindings against the data model, format mapping bindings against the format, data source parents, the data source names that formulas use, and the AOT names (tables, classes, enums, EDTs) in data sources, through `d365fo`. Reports errors, warnings and notes. |
-| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> ...` | Write a new configuration file (version 1, completed) to import into ER: a data model from a JSON spec, a model mapping (with data sources and bindings from a JSON spec, typed through d365fo-cli) or a format for a data model (an XML format gets one element for each model field, a Word format one content control for each field in a generated .docx template, bound to it), or a configuration derived from another one, with each component derived. See the skill for all options. |
+| `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> ...` | Write a new configuration file (version 1, completed) to import into ER: a data model from a JSON spec, a model mapping (with data sources and bindings from a JSON spec, typed through d365fo-cli) or a format for a data model (an XML format gets one element for each model field, a Word format one content control for each field in a generated .docx template, bound to it), or a configuration derived from another one, with each component derived. `flatten` copies a model, a model mapping and its formats into new configurations that are not derived and keep only what the formats use; it can also remove fonts embedded in Word templates. See the skill for all options. |
 | `d365fo-er formula compile <text> \| check <file>` | Compile a formula into the typed expression tree that ER stores next to its text, or list the formulas in a file whose text and tree do not agree. The compiler gives Microsoft's stored tree for 99.8% of the 4.2 million formulas in their configurations. |
 | `d365fo-er index add <folder>` | Add a folder of ER exports (searched recursively) to the configuration index. `index refresh` reads new and changed files again, `index status` lists the folders and counts, `index remove <folder>` drops a folder. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -240,7 +240,7 @@ repository, so you do not need to download anything to read it.
 6. Decompile and validate. **Done:** `decompile` (6a) and `validate`, with AOT names
    checked through `d365fo` (6b).
 7. Scaffold new and derived configurations. **Done:** `scaffold model`, `scaffold
-   mapping`, `scaffold format` (XML) and `scaffold derive`.
+   mapping`, `scaffold format` (XML), `scaffold derive` and `scaffold flatten`.
 8. Formulas, mappings and Word formats, to generate whole configurations. **Done:** a formula compiler (`formula compile`, `formula check`; 8a, done), data
    sources and bindings in `scaffold mapping --spec` (8b, done), and Word formats with a
    generated template, `scaffold format --type word` (8c, done). A whole configuration
