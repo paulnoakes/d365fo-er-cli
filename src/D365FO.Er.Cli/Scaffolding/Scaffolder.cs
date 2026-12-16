@@ -36,7 +36,9 @@ public sealed record ScaffoldOptions(
     string Status = "completed",
     string? Out = null,
     string Language = "en-us",
-    string? DocumentType = null);
+    string? DocumentType = null,
+    bool Placeholders = true,
+    bool KeepEmbeddedFonts = false);
 
 /// <summary>
 /// Writes new ER configuration files: a data model, a model mapping or a format for a
@@ -331,7 +333,8 @@ public static partial class Scaffolder
         var templateName = SafeFileName(fileName ?? o.Name) + ".docx";
         if (type == "word")
         {
-            (fileComponent, docx, var count) = WordFileComponent(m, record, fileName ?? o.Name, o.Name, templateName, footer, bindings, unbound, skipped);
+            (fileComponent, docx, var count) = WordFileComponent(m, record, fileName ?? o.Name, o.Name, templateName, footer, bindings, unbound, skipped,
+                o.Placeholders, o.KeepEmbeddedFonts);
             elements = 1 + count;
         }
         else if (type == "xml")

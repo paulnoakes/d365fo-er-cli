@@ -144,7 +144,7 @@ public static partial class Scaffolder
     private static readonly XNamespace Mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     private static readonly XNamespace Report = "Report";
 
-    private sealed class DocxWriter(string storeId)
+    private sealed class DocxWriter(string storeId, bool placeholders)
     {
         private int _id = 1000;
 
@@ -207,7 +207,20 @@ public static partial class Scaffolder
             new XAttribute(Mc + "Ignorable", "w15"),
         ];
 
-        private static XElement CustomXml(WordNode n) => new(Report + n.Name, n.IsRange ? n.Children.Select(CustomXml) : null);
+        // ER replaces the custom XML at run time. Sample values in it show in Word (a bound
+        // control shows its XML value), so the layout can be edited with realistic text.
+        private XElement CustomXml(WordNode n) =>
+            new(Report + n.Name, n.IsRange ? n.Children.Select(CustomXml) : placeholders ? Sample(n) : null);
+
+        /// <summary>A sample value for a cell, by its model type.</summary>
+        private static string Sample(WordNode n) => n.Type switch
+        {
+            3 or 4 => "1",
+            5 => "1,234.56",
+            7 => "2026-12-31",
+            8 => "12:00",
+            _ => "[" + n.Label + "]",
+        };
 
         private static string XPath(IEnumerable<string> names, bool lastIndexed = true)
         {
@@ -341,7 +354,7 @@ public static partial class Scaffolder
                     new XElement(W + "dataBinding", new XAttribute(W + "prefixMappings", "xmlns:ns0='Report' "),
                         new XAttribute(W + "xpath", XPath(path)), new XAttribute(W + "storeItemID", storeId)),
                     new XElement(W + "text", new XAttribute(W + "multiLine", "1"))),
-                new XElement(W + "sdtContent", Run("", bold: false)));
+                new XElement(W + "sdtContent", Run(placeholders ? Sample(n) : "", bold: false)));
 
         private static XElement? Align(WordNode n) =>
             n.Type is 3 or 4 or 5 ? new XElement(W + "pPr", new XElement(W + "jc", new XAttribute(W + "val", "right"))) : null;
@@ -418,7 +431,7 @@ public static partial class Scaffolder
     /// <summary>The Word format's file component, its template and the .docx bytes.</summary>
     private static (XElement FileComponent, byte[] Docx, int Elements) WordFileComponent(
         ModelInfo m, string record, string componentName, string title, string templateName, string? footer,
-        List<XElement> bindings, List<object> unbound, List<object> skipped)
+        List<XElement> bindings, List<object> unbound, List<object> skipped, bool placeholders, bool keepEmbeddedFonts)
     {
         if (footer is not null && !(m.Records.GetValueOrDefault(record) ?? []).Any(f => f.Type == 10 && f.Name.Equals(footer, StringComparison.OrdinalIgnoreCase)))
         {
@@ -428,7 +441,11 @@ public static partial class Scaffolder
         var builder = new WordBuilder(m, bindings, unbound, skipped);
         var nodes = builder.Nodes(record, ["model"], "", [record], 1, false, footer);
         var contents = builder.Format(nodes);
-        var docx = new DocxWriter("{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}").Package(title, nodes);
+        var docx = new DocxWriter("{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}", placeholders).Package(title, nodes);
+        if (!keepEmbeddedFonts)
+        {
+            docx = EmbeddedFonts.Remove(docx).Docx;
+        }
 
         var component = El("ERTextFormatExcelFileComponent", ("ID.", NewElementId()), ("AttachmentGuid", NewElementId()), ("Name", componentName));
         component.Add(

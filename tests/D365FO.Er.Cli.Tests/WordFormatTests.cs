@@ -159,6 +159,31 @@ public sealed class WordFormatTests : IDisposable
     }
 
     [Fact]
+    public void Controls_and_custom_xml_hold_sample_values_unless_placeholders_are_off()
+    {
+        static (List<string> Controls, Dictionary<string, string> Xml) Read(JsonElement json)
+        {
+            using var zip = new ZipArchive(File.OpenRead(json.GetProperty("data").GetProperty("details").GetProperty("template").GetString()!));
+            var controls = Part(zip, "word/document.xml").Descendants(W + "sdtContent").Select(c => string.Concat(c.Descendants(W + "t").Select(t => t.Value))).ToList();
+            var xml = Part(zip, "customXml/item1.xml").Descendants().Where(e => !e.HasElements)
+                .GroupBy(e => e.Name.LocalName).ToDictionary(g => g.Key, g => g.First().Value);
+            return (controls, xml);
+        }
+
+        var (controls, xml) = Read(Word());
+        Assert.All(controls, c => Assert.NotEmpty(c));
+        Assert.Equal("2026-12-31", xml["Document_Date"]);
+        Assert.Equal("1,234.56", xml["Lines_Amount"]);
+        Assert.StartsWith("[", xml["Document_SalesId"]);
+        Assert.Contains(xml["Document_SalesId"], controls);
+
+        var (empty, emptyXml) = Read(Word("--placeholders", "off", "--name", "Plain (Word)"));
+        Assert.All(empty, c => Assert.Empty(c));
+        Assert.All(emptyXml.Values, v => Assert.Empty(v));
+        Assert.Equal("INVALID_ARGUMENT", Word("--placeholders", "maybe").GetProperty("error").GetProperty("code").GetString());
+    }
+
+    [Fact]
     public void Without_footer_there_is_no_footer_part()
     {
         var data = Word().GetProperty("data");

@@ -92,7 +92,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
-| `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one, or (`flatten`) a model, a model mapping and its formats copied into new configurations that keep only what the formats use. |
+| `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--placeholders on\|off] [--embedded-fonts remove\|keep] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one, or (`flatten`) a model, a model mapping and its formats copied into new configurations that keep only what the formats use. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -322,6 +322,11 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     through `d365fo` (`--aot off` skips the check).
   - Numbers use `NumericFormat="#,##0.00"`. Boolean, enum and other cells that are not
     text, number or date are not bound (`details.unbound`).
+  - Each content control, and its value in the custom XML part, holds a sample value:
+    `[Label]` for text, `1,234.56` for real, `1` for integers, `2026-12-31` for dates. So
+    the layout can be edited in Word with text in place; ER replaces the values at run
+    time. `--placeholders off` leaves them empty. Embedded fonts are removed from the
+    template (`--embedded-fonts keep` keeps them).
   - To change the layout, edit the .docx in Word and keep the content controls (their
     tags and data bindings), then load it in the ER format designer (Attachments).
 - `derive` gives the new components new GUIDs and keeps the GUIDs of format elements,
@@ -336,7 +341,6 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   { "model":   { "file": "Invoice model.xml", "name": "Sales invoice model" },
     "mapping": { "file": "Invoice model mapping.xml", "component": "Sales invoice", "name": "Sales invoice mapping" },
     "formats": [ { "file": "Sales invoice.xml", "name": "Sales invoice (Word)" } ],
-    "removeEmbeddedFonts": true,
     "labels": { "languages": [ "en-us", "sv" ], "model": false } }
   ```
 
@@ -358,8 +362,8 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   - `labels.model: false` copies no captions or descriptions of model records and fields
     (the ER designer then shows the names). Labels of enum values are still copied,
     because a format can print them. Labels in formulas are always copied.
-  - `removeEmbeddedFonts` removes the fonts that Word embedded in .docx templates
-    ("Embed fonts in the file"). They can make a format many MB, which ER loads at the
+  - Fonts that Word embedded in .docx templates ("Embed fonts in the file") are removed
+    by default. `"removeEmbeddedFonts": false` or `--embedded-fonts keep` keeps them. They can make a format many MB, which ER loads at the
     first run. Check that the fonts are installed where the documents are converted to
     PDF.
   - The print management tag of each format is kept (`documentType` overrides it).
