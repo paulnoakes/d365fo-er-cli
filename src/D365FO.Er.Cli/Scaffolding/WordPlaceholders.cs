@@ -12,9 +12,40 @@ public static class WordPlaceholders
 {
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-    /// <summary>The template with sample values, and the number of controls filled.</summary>
-    public static (byte[] Docx, int Filled) Fill(byte[] docx)
+    /// <summary>
+    /// The custom XML element names that ER writes on every run of a format version: cells
+    /// (and ranges) with a value binding and no Enabled binding. A control bound to any other
+    /// element keeps what the template holds, so a sample value there would be printed.
+    /// </summary>
+    public static HashSet<string> WrittenElements(XDocument file, XElement formatVersion)
     {
+        var properties = file.Descendants("ERFormatComponentPropertyBinding")
+            .GroupBy(b => (b.Attribute("Component")?.Value ?? "").ToLowerInvariant())
+            .ToDictionary(g => g.Key, g => g.Select(b => b.Attribute("PropertyName")?.Value ?? "Value").ToHashSet(StringComparer.Ordinal));
+        var cells = formatVersion.Descendants().Where(e => e.Name.LocalName is "ERTextFormatExcelCell" or "ERTextFormatExcelRange")
+            .Where(e => e.Attribute("ExcelRange") is not null)
+            .GroupBy(e => e.Attribute("ExcelRange")!.Value, StringComparer.Ordinal);
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var cell in cells)
+        {
+            var bound = cell.Select(e => properties.GetValueOrDefault((e.Attribute("ID.")?.Value ?? "").ToLowerInvariant()) ?? []).ToList();
+            if (bound.Any(p => p.Contains("Value")) && !bound.Any(p => p.Contains("Enabled")))
+            {
+                written.Add(cell.Key);
+            }
+        }
+
+        return written;
+    }
+
+    /// <summary>
+    /// The template with sample values, the number of controls filled, and the bound
+    /// controls left as they are because ER does not always write their element
+    /// (<paramref name="written"/>, when given, lists the elements that it does write).
+    /// </summary>
+    public static (byte[] Docx, int Filled, List<string> Skipped) Fill(byte[] docx, ISet<string>? written = null)
+    {
+        var skipped = new List<string>();
         using var input = new ZipArchive(new MemoryStream(docx), ZipArchiveMode.Read);
         var parts = input.Entries.Where(e => e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
             .ToDictionary(e => e.FullName, Read, StringComparer.Ordinal);
@@ -39,6 +70,12 @@ public static class WordPlaceholders
                     .Select(s => s[(s.IndexOf(':') + 1)..].Split('[')[0]).ToList();
                 if (steps.Count == 0 || Find(data, steps) is not { } element || element.HasElements)
                 {
+                    continue;
+                }
+
+                if (written is not null && !written.Contains(steps[^1]))
+                {
+                    skipped.Add(steps[^1]);
                     continue;
                 }
 
@@ -70,7 +107,7 @@ public static class WordPlaceholders
 
         if (filled == 0)
         {
-            return (docx, 0);
+            return (docx, 0, skipped);
         }
 
         using var output = new MemoryStream();
@@ -91,7 +128,7 @@ public static class WordPlaceholders
             }
         }
 
-        return (output.ToArray(), filled);
+        return (output.ToArray(), filled, skipped);
     }
 
     private static XElement? Find(IEnumerable<XDocument> data, List<string> steps)
