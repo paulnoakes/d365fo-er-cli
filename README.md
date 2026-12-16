@@ -212,8 +212,9 @@ is on your PATH. Claude runs it through its shell tool and reads the JSON output
 Install the d365fo-cli skills as well: the `d365fo-er` skill hands AOT questions (tables,
 classes, enums, X++) to the `d365fo-cli` skill.
 
-The skill lives in [`skills/d365fo-er/SKILL.md`](skills/d365fo-er/SKILL.md). A test
-fails if its command table and `d365fo-er help` disagree, so add each new command to both.
+The plugin is in [`plugin/`](plugin), and the skill in
+[`plugin/skills/d365fo-er/SKILL.md`](plugin/skills/d365fo-er/SKILL.md). A test fails if
+the skill's command table and `d365fo-er help` disagree, so add each new command to both.
 
 ## Knowledge base
 

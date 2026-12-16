@@ -202,7 +202,7 @@ both (`--provider`, `--provider-url`) exactly as ER shows them: they can edit on
 configurations of that provider, and ER matches the provider by name and address. A
 difference (also in case) makes the import fail with "Cannot create a record in
 Configuration provider table (ERVendorTable) ... The record already exists". For a whole
-configuration (model, mapping, Word format), follow `EXAMPLE.md` in the repository. Options for all subcommands: `--provider-url`, `--description`,
+configuration (model, mapping, Word format), follow [EXAMPLE.md](https://github.com/paulnoakes/d365fo-er-cli/blob/main/EXAMPLE.md). Options for all subcommands: `--provider-url`, `--description`,
 `--country <codes>`, `--status completed|draft` (default `completed`), `--out <file|folder>`
 (default: the output folder, see below; file name `<name> <GUID>,1.xml`; an existing
 file is never overwritten), `--language` (of labels, default `en-us`).
@@ -340,7 +340,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 ER stores each formula twice: the text (`ExpressionAsString`) and a tree of typed nodes
 (`<Expression>`). Both must agree. `formula compile` turns text into the tree; the
 compiler gives Microsoft's stored tree for 99.8% of the 4.2 million formulas in their
-configurations (docs/er-xml/formulas.md).
+configurations ([docs/er-xml/formulas.md](https://github.com/paulnoakes/d365fo-er-cli/blob/main/docs/er-xml/formulas.md)).
 
 - `d365fo-er formula compile "<text>" --model <m> [--root <record>]` types the paths
   under `model` from a data model. `--types <file.json>` adds other paths, written as ER

@@ -48,10 +48,10 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"
           package=$(dotnet msbuild src/D365FO.Er.Cli -getProperty:Version)
-          plugin=$(jq -r .version .claude-plugin/plugin.json)
+          plugin=$(jq -r .version plugin/.claude-plugin/plugin.json)
           echo "tag $tag, package $package, plugin $plugin"
           if [ "$tag" != "$package" ] || [ "$tag" != "$plugin" ]; then
-            echo "::error::The tag must be v<Version>: set <Version> in Directory.Build.props and \"version\" in .claude-plugin/plugin.json to $tag."
+            echo "::error::The tag must be v<Version>: set <Version> in Directory.Build.props and \"version\" in plugin/.claude-plugin/plugin.json to $tag."
             exit 1
           fi
 

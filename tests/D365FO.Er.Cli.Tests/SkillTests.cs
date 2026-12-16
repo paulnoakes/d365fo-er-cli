@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 namespace D365FO.Er.Cli.Tests;
 
 /// <summary>
-/// Keeps the Claude skill (skills/d365fo-er/SKILL.md) in step with the CLI:
-/// the skill's command table must list exactly the commands that 'help' returns.
+/// Keeps the Claude plugin (plugin/) in step with the CLI. The skill (plugin/skills/d365fo-er/SKILL.md)
+/// must list exactly the commands that 'help' returns, and the plugin folder must hold only the
+/// files that Anthropic's plugin directory accepts from a community plugin.
 /// </summary>
 public partial class SkillTests
 {
@@ -30,7 +31,7 @@ public partial class SkillTests
 
     private static string[] SkillCommands()
     {
-        var text = File.ReadAllText(Path.Combine(RepoRoot, "skills", "d365fo-er", "SKILL.md"));
+        var text = File.ReadAllText(Path.Combine(RepoRoot, "plugin", "skills", "d365fo-er", "SKILL.md"));
         var start = text.IndexOf("<!-- commands:start -->", StringComparison.Ordinal);
         var end = text.IndexOf("<!-- commands:end -->", StringComparison.Ordinal);
         Assert.True(start >= 0 && end > start, "SKILL.md must have a commands:start / commands:end block.");
@@ -60,11 +61,27 @@ public partial class SkillTests
     public void Plugin_manifest_version_matches_cli_version()
     {
         var manifest = JsonDocument.Parse(
-            File.ReadAllText(Path.Combine(RepoRoot, ".claude-plugin", "plugin.json"))).RootElement;
+            File.ReadAllText(Path.Combine(RepoRoot, "plugin", ".claude-plugin", "plugin.json"))).RootElement;
         var cli = JsonDocument.Parse(CliApp.Run(["version"]).ToJson()).RootElement;
 
         // The CLI version can carry a +commit suffix; compare the part before it.
         var cliVersion = cli.GetProperty("data").GetProperty("version").GetString()!.Split('+')[0];
         Assert.Equal(cliVersion, manifest.GetProperty("version").GetString());
+    }
+
+    [Fact]
+    public void Plugin_folder_holds_only_files_the_plugin_directory_accepts()
+    {
+        // The directory refuses scripts, programs and build files from a community plugin:
+        // only Markdown, JSON, the license and the icon belong in plugin/.
+        var plugin = Path.Combine(RepoRoot, "plugin");
+        var files = Directory.GetFiles(plugin, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(plugin, f).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        Assert.All(files, f => Assert.True(
+            f is "LICENSE" or ".claude-plugin/icon.png" or ".claude-plugin/plugin.json" || f.EndsWith(".md", StringComparison.Ordinal),
+            $"plugin/{f} is not a file that the plugin directory accepts. Keep code and build files outside plugin/."));
+        Assert.Contains(".claude-plugin/icon.png", files);
     }
 }

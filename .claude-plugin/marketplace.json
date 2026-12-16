@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "d365fo-er",
-      "source": "./",
+      "source": "./plugin",
       "description": "Electronic Reporting (ER) skills for Dynamics 365 Finance & Supply Chain Management, powered by the d365fo-er CLI."
     }
   ]

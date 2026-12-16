@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 
-    <!-- The release version. Raise it (and "version" in .claude-plugin/plugin.json)
+    <!-- The release version. Raise it (and "version" in plugin/.claude-plugin/plugin.json)
          for each release; the release workflow checks that the tag v<Version> agrees. -->
     <Version>0.2.0</Version>
     <Authors>Paul Noakes</Authors>
