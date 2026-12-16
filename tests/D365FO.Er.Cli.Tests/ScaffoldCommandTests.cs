@@ -122,6 +122,25 @@ public sealed class ScaffoldCommandTests : IDisposable
     }
 
     [Fact]
+    public void Model_label_can_be_an_application_label()
+    {
+        var spec = """
+            { "records": [ { "name": "Invoice", "root": true, "fields": [
+                { "name": "Number", "type": "string", "label": "@MyModel:InvoiceNumber" },
+                { "name": "Date", "type": "date", "label": "@SYS4376" },
+                { "name": "Note", "type": "string", "label": "@ not a label" } ] } ] }
+            """;
+        var root = Load(Ok("scaffold", "model", "--name", "App labels", "--spec", SpecFile(spec)));
+        var items = root.Descendants("ERDataContainerDescriptorItem").ToDictionary(i => Attr(i, "Name")!);
+        Assert.Equal("@MyModel:InvoiceNumber", Attr(items["Number"], "Label"));
+        Assert.Equal("@SYS4376", Attr(items["Date"], "Label"));
+        Assert.StartsWith("@GER_LABEL:", Attr(items["Note"], "Label"));
+
+        // Only the text label is written as an ER label.
+        Assert.Equal(["@ not a label"], root.Descendants("ERLabel").Select(l => Attr(l, "LabelValue")!));
+    }
+
+    [Fact]
     public void Model_without_spec_has_one_empty_root()
     {
         var root = Load(Ok("scaffold", "model", "--name", "Empty model", "--root", "Document", "--status", "draft"));

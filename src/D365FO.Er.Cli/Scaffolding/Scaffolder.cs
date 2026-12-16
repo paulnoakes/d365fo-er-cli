@@ -51,6 +51,9 @@ public static partial class Scaffolder
     [GeneratedRegex(@"\{?([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})\}?(,\d+)?")]
     private static partial Regex GuidRef();
 
+    [GeneratedRegex(@"^@(?!GER_LABEL:)([A-Za-z]+[0-9]+|[A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_]+)$")]
+    private static partial Regex AppLabel();
+
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex PlainName();
 
@@ -74,6 +77,13 @@ public static partial class Scaffolder
             if (string.IsNullOrWhiteSpace(text))
             {
                 return null;
+            }
+
+            // An application label (@SYS123, @Module:Id) is a reference: ER looks it up at
+            // run time in the user's language, so no ER label is written.
+            if (AppLabel().IsMatch(text.Trim()))
+            {
+                return text.Trim();
             }
 
             labels.Add(El("ERLabel", ("LabelId", id), ("LabelValue", text), ("LanguageId", o.Language)));
