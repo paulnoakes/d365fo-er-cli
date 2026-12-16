@@ -10,6 +10,72 @@ public static class TemplateExport
     /// <paramref name="folder"/> (default: the folder of the file). One template is named
     /// after the configuration; more than one also take their own file names.
     /// </summary>
+    /// <summary>
+    /// Puts <paramref name="templateFile"/> in place of the template of the format in
+    /// <paramref name="file"/> (each version that holds a template of that name), and saves
+    /// the file. The format has to hold exactly one template file.
+    /// </summary>
+    public static object Set(string file, string templateFile)
+    {
+        if (!File.Exists(templateFile))
+        {
+            throw new ConfigurationReadException("FILE_NOT_FOUND", $"File '{templateFile}' does not exist.");
+        }
+
+        var doc = Load(file);
+        var contents = doc.Root?.Element("Contents.")?.Elements("ERFormatVersion")
+            .SelectMany(v => v.Descendants("ERTextFormatExcelTemplate"))
+            .Where(t => !(t.Attribute("Filename")?.Value ?? "<").StartsWith('<') && t.Element("Contents.") is { } c && c.Value.Trim().Length > 0)
+            .ToList() ?? [];
+        var names = contents.Select(t => t.Attribute("Filename")!.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (names.Count != 1)
+        {
+            throw new ConfigurationReadException(names.Count == 0 ? "NO_TEMPLATE" : "NOT_SUPPORTED",
+                names.Count == 0 ? $"The format in '{file}' holds no template file." : $"The format in '{file}' holds more than one template file: {string.Join(", ", names)}.");
+        }
+
+        if (!string.Equals(Path.GetExtension(names[0]), Path.GetExtension(templateFile), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ConfigurationReadException("INVALID_TEMPLATE", $"The template is a {Path.GetExtension(names[0])} file, not {Path.GetExtension(templateFile)}.");
+        }
+
+        var bytes = File.ReadAllBytes(templateFile);
+        var base64 = Convert.ToBase64String(bytes);
+        foreach (var t in contents)
+        {
+            t.Element("Contents.")!.Value = base64;
+        }
+
+        var settings = new System.Xml.XmlWriterSettings { Indent = true, IndentChars = "  ", Encoding = new System.Text.UTF8Encoding(false) };
+        using (var writer = System.Xml.XmlWriter.Create(file, settings))
+        {
+            doc.Save(writer);
+        }
+
+        return new
+        {
+            file = Path.GetFullPath(file), template = names[0], versions = contents.Count, bytes = bytes.Length,
+            next = "Run 'd365fo-er validate' on the file. ER does not import a version it already has: import this file only if this version is not in ER yet.",
+        };
+    }
+
+    private static XDocument Load(string file)
+    {
+        if (!File.Exists(file))
+        {
+            throw new ConfigurationReadException("FILE_NOT_FOUND", $"File '{file}' does not exist.");
+        }
+
+        try
+        {
+            return XDocument.Load(file);
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            throw new ConfigurationReadException("NOT_XML", $"File '{file}' is not XML: {ex.Message}");
+        }
+    }
+
     public static object Write(string file, string? folder, bool placeholders = false)
     {
         if (!File.Exists(file))

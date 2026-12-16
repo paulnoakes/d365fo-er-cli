@@ -212,6 +212,18 @@ public sealed class WordFormatTests : IDisposable
             .Where(c => c.Element(W + "sdtPr")?.Element(W + "tag")?.Attribute(W + "val")?.Value == "Document_SalesId");
         Assert.All(controls, c => Assert.Equal("[Sales id]", string.Concat(c.Element(W + "sdtContent")!.Descendants(W + "t").Select(t => t.Value))));
         Assert.Equal("INVALID_ARGUMENT", Run("template", format, "--placeholders", "x").GetProperty("error").GetProperty("code").GetString());
+
+        // --set puts a template back in the format file.
+        var plain = Run("template", format, "--out", Path.Combine(_root, "plain")).GetProperty("data").GetProperty("templates")[0].GetProperty("file").GetString()!;
+        var copy = Path.Combine(_root, "copy.xml");
+        File.Copy(format, copy);
+        var set = Run("template", copy, "--set", filled.GetProperty("file").GetString()!);
+        Assert.True(set.GetProperty("ok").GetBoolean(), set.ToString());
+        var back = Run("template", copy, "--out", Path.Combine(_root, "back")).GetProperty("data").GetProperty("templates")[0].GetProperty("file").GetString()!;
+        Assert.Equal(File.ReadAllBytes(filled.GetProperty("file").GetString()!), File.ReadAllBytes(back));
+        Assert.NotEqual(File.ReadAllBytes(plain), File.ReadAllBytes(back));
+        Assert.True(Run("validate", copy, "--aot", "off").GetProperty("ok").GetBoolean());
+        Assert.Equal("INVALID_TEMPLATE", Run("template", copy, "--set", copy).GetProperty("error").GetProperty("code").GetString());
     }
 
     [Fact]
