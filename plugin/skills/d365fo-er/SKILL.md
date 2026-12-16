@@ -92,7 +92,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
-| `d365fo-er scaffold model\|mapping\|format\|derive --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one. |
+| `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one, or (`flatten`) a model, a model mapping and its formats copied into new configurations that keep only what the formats use. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
 | `d365fo-er index add <folder> \| refresh \| status \| remove <folder>` | Keep the configuration index: a catalogue of the ER exports in the folders you add. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -222,6 +222,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 | `mapping --model <m> [--root <record>] [--spec <file.json>] [--aot on\|off]` | A model mapping (to model) for the data model. With `--spec`, its data sources and bindings (see below); without, none. |
 | `format --model <m> [--root <record>] [--type xml\|text\|json\|word] [--file-name <name>] [--footer <field>] [--document-type <type>]` | A format and its format mapping, with the data model as the `model` data source. |
 | `derive --from <c>` | A configuration under `<c>`, with each of its components derived (`Base`), all content kept, and no changes yet. |
+| `flatten --spec <file.json>` | New configurations, not derived from anything, for a data model, one of its model mappings and the formats that use it. See "Flatten" below. `--name` is not used. |
 
 - `--model` and `--from` take a file, or a configuration GUID or name in the index
   (its newest indexed version).
@@ -324,6 +325,45 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 - `derive` gives the new components new GUIDs and keeps the GUIDs of format elements,
   so the bindings still apply. Formats, format mappings and data models take the new
   name; model mappings keep theirs. The parent's delta is not copied.
+- **Flatten** replaces a deep hierarchy (a format derived from a format derived from
+  Microsoft's, a model derived from Microsoft's) with three levels of your own: a data
+  model, a model mapping under it, and formats under it. The spec is JSON; paths are
+  relative to the spec file:
+
+  ```json
+  { "model":   { "file": "Invoice model.xml", "name": "Sales invoice model" },
+    "mapping": { "file": "Invoice model mapping.xml", "component": "Sales invoice", "name": "Sales invoice mapping" },
+    "formats": [ { "file": "Sales invoice.xml", "name": "Sales invoice (Word)" } ],
+    "removeEmbeddedFonts": true,
+    "labels": { "languages": [ "en-us", "sv" ], "model": false } }
+  ```
+
+  - `component` names the model mapping in the mapping file (needed when the file has
+    more than one for the model; `MAPPING_REQUIRED` lists them). Its root record is the
+    root of the new model.
+  - The model keeps the records, fields and enums under the root that the formats bind
+    (`ItemPath`s under their model data source), and the enums that model enum data
+    sources name. The mapping keeps the bindings of those fields and the data sources
+    that they need, also through formulas, group-by lists, parents and caches. Formats
+    keep all their content, with new GUIDs, and their model data sources point at the
+    new model, version 1.
+  - Labels (all languages) are copied from the source files and their parents. Put the
+    parents in the index first (`index add`), because a derived model often has no
+    labels of its own. `labelsNotFound` lists labels that no configuration of the chain
+    holds; they stay references, as in the source.
+  - `labels.languages` copies only those languages (default: all). A derived model can
+    carry Microsoft's 60+ languages, which makes the model file large.
+  - `labels.model: false` copies no captions or descriptions of model records and fields
+    (the ER designer then shows the names). Labels of enum values are still copied,
+    because a format can print them. Labels in formulas are always copied.
+  - `removeEmbeddedFonts` removes the fonts that Word embedded in .docx templates
+    ("Embed fonts in the file"). They can make a format many MB, which ER loads at the
+    first run. Check that the fonts are installed where the documents are converted to
+    PDF.
+  - The print management tag of each format is kept (`documentType` overrides it).
+  - Nothing is written if a check fails. Run `validate` and `formula check` on each new
+    file (with the output folder in the index), then import the model, the mapping and
+    the formats.
 - Run `validate` on the new file, then tell the user to import it. Do not edit the new
   file: further changes are made in the ER designer.
 - A new file is a `completed` version by default. Keep it so: ER does not import a

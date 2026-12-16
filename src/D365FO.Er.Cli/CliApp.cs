@@ -42,8 +42,8 @@ public static class CliApp
             "Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component."),
         ("validate", "d365fo-er validate <file> [--aot on|off] [--max-issues <n>]",
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
-        ("scaffold", "d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--document-type <type>] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
-            "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one."),
+        ("scaffold", "d365fo-er scaffold model|mapping|format|derive|flatten --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--document-type <type>] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
+            "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one, or (flatten) new configurations for a model, a model mapping and its formats, with only what the formats use."),
         ("formula", "d365fo-er formula compile <text> [--model <file|id|name>] [--root <record>] [--types <file.json>] [--target <type>] | check <file> [--max-issues <n>]",
             "Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check)."),
         ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
@@ -183,14 +183,20 @@ public static class CliApp
     {
         var sub = args.Positional.Count > 0 ? args.Positional[0] : "";
         var command = $"scaffold {sub}".Trim();
-        if (sub is not ("model" or "mapping" or "format" or "derive"))
+        if (sub is not ("model" or "mapping" or "format" or "derive" or "flatten"))
         {
             return Envelope.Failure(command, "MISSING_ARGUMENT",
-                "Say what to scaffold: d365fo-er scaffold model|mapping|format|derive --name <name> --provider <provider> ...");
+                "Say what to scaffold: d365fo-er scaffold model|mapping|format|derive|flatten --name <name> --provider <provider> ...");
         }
 
-        var name = args.Option("name");
+        // flatten takes the names of its configurations from its spec.
+        var name = sub == "flatten" ? args.Option("name") ?? "-" : args.Option("name");
         var provider = args.Option("provider");
+        if (sub == "flatten" && args.Option("spec") is null)
+        {
+            return Envelope.Failure(command, "MISSING_ARGUMENT", "Give --spec: the JSON file that names the model, the mapping and the formats to flatten.");
+        }
+
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(provider))
         {
             return Envelope.Failure(command, "MISSING_ARGUMENT",
@@ -262,6 +268,7 @@ public static class CliApp
                         : D365foAotTypes.Create(context.ToolRunner)),
                 "format" => Scaffolder.Format(options, Source(args, "model", context), args.Option("root"),
                     (args.Option("type") ?? "xml").ToLowerInvariant(), args.Option("file-name"), args.Option("footer")),
+                "flatten" => Flatten(options, args.Option("spec")!, context),
                 _ => Scaffolder.Derive(options, Source(args, "from", context)),
             };
             return Envelope.Success(command, result);
@@ -274,6 +281,13 @@ public static class CliApp
         {
             return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
         }
+    }
+
+    private static object Flatten(ScaffoldOptions options, string spec, CliContext context)
+    {
+        // The index gives the files of parent configurations, for the labels they hold.
+        using var index = ConfigurationIndex.Open(context.Index, create: false);
+        return Scaffolder.Flatten(options, FlattenSpec.Load(spec), index is null ? null : index.FileOf);
     }
 
     private static Envelope Formula(Arguments args, CliContext context)
