@@ -171,7 +171,8 @@ public sealed class WordFormatTests : IDisposable
         }
 
         var (controls, xml) = Read(Word());
-        Assert.All(controls, c => Assert.NotEmpty(c));
+        Assert.Single(controls, c => c.Length == 0); // Paid: a boolean, which the format does not bind
+        Assert.Equal("", xml["Document_Paid"]);
         Assert.Equal("2026-12-31", xml["Document_Date"]);
         Assert.Equal("1,234.56", xml["Lines_Amount"]);
         Assert.StartsWith("[", xml["Document_SalesId"]);
@@ -212,6 +213,21 @@ public sealed class WordFormatTests : IDisposable
             .Where(c => c.Element(W + "sdtPr")?.Element(W + "tag")?.Attribute(W + "val")?.Value == "Document_SalesId");
         Assert.All(controls, c => Assert.Equal("[Sales id]", string.Concat(c.Element(W + "sdtContent")!.Descendants(W + "t").Select(t => t.Value))));
         Assert.Equal("INVALID_ARGUMENT", Run("template", format, "--placeholders", "x").GetProperty("error").GetProperty("code").GetString());
+
+        Assert.Equal(["Document_Paid"], filled.GetProperty("placeholdersNotFilled").EnumerateArray().Select(e => e.GetString()!));
+
+        // A cell without a value binding, or with an Enabled condition, is not always written by
+        // ER, so its control keeps the template's own content. (Test input: edit a copy.)
+        var partly = XDocument.Load(format);
+        var cells = partly.Descendants("ERTextFormatExcelCell").ToDictionary(c => c.Attribute("ExcelRange")!.Value, c => c.Attribute("ID.")!.Value);
+        partly.Descendants("ERFormatComponentPropertyBinding").Where(b => b.Attribute("Component")!.Value == cells["Document_SalesId"]).Remove();
+        var title = partly.Descendants("ERFormatComponentPropertyBinding").First(b => b.Attribute("Component")!.Value == cells["Title"]);
+        title.AddAfterSelf(new XElement(title.Name, new XAttribute("Component", cells["Title"]), new XAttribute("PropertyName", "Enabled"),
+            new XAttribute("ExpressionAsString", "true")));
+        var partlyFile = Path.Combine(_root, "partly.xml");
+        partly.Save(partlyFile);
+        var skipped = Run("template", partlyFile, "--out", Path.Combine(_root, "partly"), "--placeholders", "on").GetProperty("data").GetProperty("templates")[0];
+        Assert.Equal(["Document_Paid", "Document_SalesId", "Title"], skipped.GetProperty("placeholdersNotFilled").EnumerateArray().Select(e => e.GetString()!));
 
         // --set puts a template back in the format file.
         var plain = Run("template", format, "--out", Path.Combine(_root, "plain")).GetProperty("data").GetProperty("templates")[0].GetProperty("file").GetString()!;

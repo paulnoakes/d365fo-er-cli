@@ -437,7 +437,7 @@ public static partial class Scaffolder
                             : (Convert.FromBase64String(contents.Value), 0L);
                         if (spec.Placeholders)
                         {
-                            docx = WordPlaceholders.Fill(docx).Docx;
+                            docx = WordPlaceholders.Fill(docx, WordPlaceholders.WrittenElements(doc, v)).Docx;
                         }
 
                         contents.Value = Convert.ToBase64String(docx);

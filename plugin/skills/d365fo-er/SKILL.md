@@ -91,7 +91,7 @@ repository fails if this table and `d365fo-er help` disagree, so keep them in st
 |---|---|
 | `d365fo-er info <file>` | Read one exported ER configuration and report its name, kind, version, parent and components. |
 | `d365fo-er decompile <file> [--component <kind\|name>] [--path <path>] [--depth <n>] [--max-nodes <n>] [--language <id>]` | Show one exported ER configuration as a readable tree: model records and fields, data sources, format elements with their bindings, mapping bindings, and the delta of a derived component. |
-| `d365fo-er template <file> [--out <folder>] [--placeholders on\|off] [--set <template file>]` | Write the template files (.docx, .xlsx) of a format configuration to disk, to edit in Word or Excel. With `--placeholders on`, each bound Word text control and its custom XML element get a sample value (`[Label]`) instead of Word's placeholder, which shows only in Design Mode. `--set` puts a template file back in place of the format's template (all versions in the file); import the file only if that version is not in ER yet. |
+| `d365fo-er template <file> [--out <folder>] [--placeholders on\|off] [--set <template file>]` | Write the template files (.docx, .xlsx) of a format configuration to disk, to edit in Word or Excel. With `--placeholders on` (optional), Word text controls whose element ER always writes get a sample value (`[Label]`) instead of Word's placeholder, which shows only in Design Mode; `placeholdersNotFilled` lists the others. `--set` puts a template file back in place of the format's template (all versions in the file); import the file only if that version is not in ER yet. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo). |
 | `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> [--spec <json>] [--model <file\|id\|name>] [--from <file\|id\|name>] [--root <record>] [--type xml\|text\|json\|word] [--footer <field>] [--document-type <type>] [--placeholders on\|off] [--embedded-fonts remove\|keep] [--aot on\|off] [--status completed\|draft] [--out <file\|folder>]` | Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping (with data sources and bindings from a JSON spec) or a format for a data model (an XML format gets one element per model field, a Word format one content control per field in a generated template, bound to it), or a configuration derived from another one, or (`flatten`) a model, a model mapping and its formats copied into new configurations that keep only what the formats use. |
 | `d365fo-er formula compile <text> [--model <file\|id\|name>] [--root <record>] [--types <file.json>] [--target <type>] \| check <file> [--max-issues <n>]` | Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check). |
@@ -323,10 +323,11 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     through `d365fo` (`--aot off` skips the check).
   - Numbers use `NumericFormat="#,##0.00"`. Boolean, enum and other cells that are not
     text, number or date are not bound (`details.unbound`).
-  - Each content control, and its value in the custom XML part, holds a sample value:
-    `[Label]` for text, `1,234.56` for real, `1` for integers, `2026-12-31` for dates. So
-    the layout can be edited in Word with text in place; ER replaces the values at run
-    time. `--placeholders off` leaves them empty. Embedded fonts are removed from the
+  - Each bound content control, and its value in the custom XML part, holds a sample
+    value: `[Label]` for text, `1,234.56` for real, `1` for integers, `2026-12-31` for
+    dates. So the layout can be edited in Word with text in place; ER replaces the values
+    at run time. Controls that the format does not bind (booleans, enums) stay empty.
+    `--placeholders off` leaves all of them empty. See "Sample values in Word templates". Embedded fonts are removed from the
     template (`--embedded-fonts keep` keeps them).
   - To change the layout, edit the .docx in Word and keep the content controls (their
     tags and data bindings), then load it in the ER format designer (Attachments).
@@ -360,7 +361,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
     holds; they stay references, as in the source.
   - `"placeholders": true` puts sample values (`[Label]`) in the bound text controls of
     Word templates, as `template --placeholders on` does. Default: templates are copied
-    as they are.
+    as they are. See "Sample values in Word templates".
   - `labels.languages` copies only those languages (default: all). A derived model can
     carry Microsoft's 60+ languages, which makes the model file large.
   - `labels.model: false` copies no captions or descriptions of model records and fields
@@ -374,6 +375,19 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   - Nothing is written if a check fails. Run `validate` and `formula check` on each new
     file (with the output folder in the index), then import the model, the mapping and
     the formats.
+- **Sample values in Word templates** are optional: a help for editing the layout in
+  Word, not part of the report. Turn them off with `--placeholders off` (scaffold) or
+  leave them off (`template`, `flatten`, the default there).
+  - ER writes a value into a control only when the format has a cell with a value
+    binding for it, and the cell is enabled. A sample value in any other control is
+    printed as it is. The CLI fills only controls whose cell has a value binding and no
+    Enabled condition, and lists the rest (`placeholdersNotFilled`).
+  - It cannot see everything: a binding that gives no value in some cases, or a
+    template edited later, can still leave a sample on a document. So tell the user to
+    print test documents (with data for each optional field, and without) and to check
+    for `[...]`, `1,234.56`, `1` or `2026-12-31` text. Samples that show up must be
+    removed by hand in Word, or the template regenerated without them, before the
+    format goes live.
 - Run `validate` on the new file, then tell the user to import it. Do not edit the new
   file: further changes are made in the ER designer.
 - A new file is a `completed` version by default. Keep it so: ER does not import a

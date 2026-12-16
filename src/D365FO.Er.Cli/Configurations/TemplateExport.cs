@@ -136,13 +136,18 @@ public static class TemplateExport
             }
 
             var filled = 0;
+            List<string> notFilled = [];
             if (placeholders && paths[i].EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
             {
-                (bytes, filled) = Scaffolding.WordPlaceholders.Fill(bytes);
+                (bytes, filled, notFilled) = Scaffolding.WordPlaceholders.Fill(bytes, Scaffolding.WordPlaceholders.WrittenElements(doc, version));
             }
 
             File.WriteAllBytes(paths[i], bytes);
-            written.Add(new { file = paths[i], template = templates[i].FileName, bytes = bytes.Length, placeholdersFilled = filled });
+            written.Add(new
+            {
+                file = paths[i], template = templates[i].FileName, bytes = bytes.Length, placeholdersFilled = filled,
+                placeholdersNotFilled = notFilled.Distinct().Order(StringComparer.Ordinal).ToList(),
+            });
         }
 
         return new

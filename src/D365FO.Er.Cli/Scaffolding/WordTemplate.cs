@@ -212,14 +212,18 @@ public static partial class Scaffolder
         private XElement CustomXml(WordNode n) =>
             new(Report + n.Name, n.IsRange ? n.Children.Select(CustomXml) : placeholders ? Sample(n) : null);
 
-        /// <summary>A sample value for a cell, by its model type.</summary>
+        /// <summary>
+        /// A sample value for a cell, by its model type. Only for types that the format binds
+        /// (text, numbers, dates): ER does not write an unbound cell, so a sample there would
+        /// be printed.
+        /// </summary>
         private static string Sample(WordNode n) => n.Type switch
         {
             3 or 4 => "1",
             5 => "1,234.56",
+            6 => "[" + n.Label + "]",
             7 => "2026-12-31",
-            8 => "12:00",
-            _ => "[" + n.Label + "]",
+            _ => "",
         };
 
         private static string XPath(IEnumerable<string> names, bool lastIndexed = true)
