@@ -21,8 +21,8 @@ JSON spec, the CLI checks it and writes the next version of the configuration.
    and the reason.
 3. **Same identity, next version.** The configuration GUID and the component GUIDs stay
    the same. The configuration `Number` becomes n+1; `PublicVersionNumber` changes its
-   last part to match. A component that changed gets the next component number; a
-   component that did not change keeps its number. (From Microsoft's files: components
+   last part to match. A component that changed gets the next component number, m+1
+   (open question 2); a component that did not change keeps its number. (From Microsoft's files: components
    keep their GUID between versions, and their number is separate from the
    configuration's number. 848 component versions kept their number, 2,346 got a new one.)
 4. **Completed by default**, because ER does not import drafts.
@@ -151,11 +151,24 @@ content only would be lost, or would be wrong, at the next rebase.
 
 ## Open questions, to test on a D365 system
 
-1. Import of version n+1 when the system already has a **draft** n+1 (ER makes a draft
-   after each completed version). Does ER refuse it, replace the draft, or renumber?
-   This decides whether `modify` writes n+1 or asks for the number (`--number`).
-2. The next component number: n+1 of the component, or the configuration's new number.
-   Microsoft's files show both; ER may accept either. Phase 1 uses the component's n+1.
+1. **Answered (2026-12-17).** Import of version n+1 when the system already has a draft
+   n+1 (ER makes a draft after each completed version). ER refuses it: "version is not
+   completed" while it is a draft, and "Can not overwrite a version" after it is
+   completed. A draft cannot be deleted. So `modify` has `--version <n>`: the user gives
+   a number higher than the highest version in the owning environment, drafts included.
+   The default stays n+1. Tested: ER imports a completed version 4 while draft 3 exists,
+   and then makes draft 5. So an import also takes the next number.
+2. **Answered (2026-12-17).** The next component number is m+1. Tests on D365, with
+   versions 1, 2 and 4 completed and draft 5:
+   - configuration 5 or 6 with component 5 or 6: refused, "Data model ... version is not
+     completed";
+   - configuration 6 with component 2: imported (the draft did not need to be
+     completed);
+   - configuration 4 with component 2 (while draft 3 existed): imported, with a warning
+     that version 2 holds component version 2 with other content. ER removed draft 3
+     and made draft 5.
+   So ER refuses a component number at or above the draft's number. `modify` keeps m+1
+   and the skill says the warning is expected.
 3. After importing a new model version, does ER offer to rebase the mapping and format,
    or must they be imported with `ModelVersion` already pointing at it? (The "model"
    change above covers the second case.)

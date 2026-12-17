@@ -181,6 +181,41 @@ public sealed class ModifyCommandTests : IDisposable
     }
 
     [Fact]
+    public void The_version_can_be_set_higher_than_the_draft_that_D365_makes()
+    {
+        // Completing version 1 in D365 makes draft 2, so the import needs version 3 or higher.
+        var model = Model();
+        const string spec = """{ "enums": [ { "name": "Status", "values": [ "Cancelled" ] } ] }""";
+        var data = Modify(model, spec, null, "--version", "4");
+        var file = data.GetProperty("file").GetString()!;
+        Assert.EndsWith(",4.xml", file, StringComparison.Ordinal);
+        Assert.Equal(4, data.GetProperty("configuration").GetProperty("version").GetInt32());
+
+        var root = Load(file);
+        Assert.Equal("4", Attr(root, "Number"));
+        Assert.Equal("4", Attr(root, "PublicVersionNumber"));
+        // The component takes m+1, not the configuration's number: ER refuses a component number
+        // at or above the number of a draft version.
+        var component = root.Descendants("ERDataModelVersion").Single();
+        Assert.Equal("2", Attr(component, "Number"));
+        Assert.EndsWith(",2", Attr(component, "ID.")!, StringComparison.Ordinal);
+        ValidateOk(file);
+    }
+
+    [Theory]
+    [InlineData("1", "INVALID_VERSION")]
+    [InlineData("0", "INVALID_ARGUMENT")]
+    [InlineData("two", "INVALID_ARGUMENT")]
+    [InlineData("-3", "INVALID_ARGUMENT")]
+    public void A_version_that_is_not_higher_than_the_file_is_refused(string version, string code)
+    {
+        var model = Model();
+        var spec = File("""{ "enums": [ { "name": "Status", "values": [ "Cancelled" ] } ] }""");
+        Assert.Equal(code, Fail(_noIndex, "modify", model, "--spec", spec, "--version", version).Code);
+        Assert.Empty(Directory.GetFiles(_out));
+    }
+
+    [Fact]
     public void Derived_models_and_other_components_are_refused()
     {
         var model = Model();

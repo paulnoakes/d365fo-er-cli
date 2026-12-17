@@ -19,6 +19,8 @@ release moves those lines under its version ([docs/RELEASING.md](docs/RELEASING.
   nothing. With the index, it refuses a version that is not the newest and lists the
   mappings and formats whose bindings use what was removed. Derived models, mappings and
   formats are not supported yet (docs/design/modify.md).
+  `--version <n>` sets a higher version number. Use it when ER already has version n+1:
+  completing version n in ER makes draft n+1, and ER does not overwrite a version.
 
 ## [0.3.0] - 2026-12-16
 
