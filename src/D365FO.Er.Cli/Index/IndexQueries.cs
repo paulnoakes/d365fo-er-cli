@@ -187,6 +187,84 @@ public sealed partial class ConfigurationIndex
         };
     }
 
+    /// <summary>
+    /// The mappings and formats (newest version of each configuration) that use a data model:
+    /// model mappings that name the model, and the mappings and formats under the model's
+    /// configuration in the configuration tree. For each name in <paramref name="names"/>, the
+    /// bindings whose target or formula has it as a whole name. A text match: it can find a use
+    /// that is another field with the same name.
+    /// </summary>
+    /// <returns>The number of components that use the model, and those of them that use one of the names.</returns>
+    public (int Users, List<object> UsingNames) ModelUsers(string solutionId, string modelId, IReadOnlyCollection<string> names)
+    {
+        var id = NormalizeId(modelId) ?? modelId;
+        var solution = NormalizeId(solutionId) ?? solutionId;
+        var users = Query($"""
+            {LatestSql},
+            tree(solution_id) AS (
+                SELECT solution_id FROM latest WHERE rn = 1 AND upper(parent_id) = upper($solution)
+                UNION
+                SELECT l.solution_id FROM latest l JOIN tree t ON upper(l.parent_id) = upper(t.solution_id) WHERE l.rn = 1
+            )
+            SELECT l.solution_id, l.name, l.version, l.file_path, c.id, c.kind, c.name, c.model_version
+            FROM latest l JOIN components c ON c.file_id = l.file_id
+            WHERE l.rn = 1 AND (upper(c.model_id) = upper($id)
+                OR (c.kind IN ('ModelMapping', 'FormatMapping') AND l.solution_id IN (SELECT solution_id FROM tree)))
+            ORDER BY l.name COLLATE NOCASE, c.id
+            """,
+            r => new
+            {
+                Id = r.GetString(0),
+                Name = r.GetString(1),
+                Version = r.IsDBNull(2) ? (int?)null : r.GetInt32(2),
+                File = r.GetString(3),
+                Row = r.GetInt64(4),
+                Kind = r.GetString(5),
+                Component = r.IsDBNull(6) ? null : r.GetString(6),
+                ModelVersion = r.IsDBNull(7) ? (int?)null : r.GetInt32(7),
+            },
+            ("$id", id), ("$solution", solution));
+
+        var result = new List<object>();
+        foreach (var u in users)
+        {
+            var uses = new List<object>();
+            foreach (var name in names)
+            {
+                var pattern = "%" + name.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+                uses.AddRange(Query("""
+                    SELECT kind, target, expression FROM bindings
+                    WHERE component_row = $row AND (target LIKE $p ESCAPE '\' OR expression LIKE $p ESCAPE '\')
+                    LIMIT 20
+                    """,
+                    r => (Kind: r.GetString(0), Target: r.IsDBNull(1) ? null : r.GetString(1), Formula: r.GetString(2)),
+                    ("$row", u.Row), ("$p", pattern))
+                    .Where(b => HasName(b.Target, name) || HasName(b.Formula, name))
+                    .Select(b => (object)new { name, kind = b.Kind, target = b.Target, formula = b.Formula }));
+            }
+
+            if (uses.Count == 0)
+            {
+                continue;
+            }
+
+            result.Add(new
+            {
+                configuration = new { id = u.Id, name = u.Name, version = u.Version, file = u.File },
+                component = new { kind = u.Kind, name = u.Component, modelVersion = u.ModelVersion },
+                uses,
+            });
+        }
+
+        return (users.Count, result);
+    }
+
+    /// <summary>True when a path or formula has the name as a whole name (not as part of a longer one).</summary>
+    private static bool HasName(string? text, string name) =>
+        text is not null && System.Text.RegularExpressions.Regex.IsMatch(text,
+            $@"(?<![A-Za-z0-9_]){System.Text.RegularExpressions.Regex.Escape(name)}(?![A-Za-z0-9_])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <summary>The file of a configuration version; of its newest version if that one is not indexed.</summary>
     public string? FileOf(string solutionId, int? version) =>
         Scalar("""

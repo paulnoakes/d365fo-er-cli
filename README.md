@@ -112,6 +112,7 @@ To get a newer build, run `dotnet tool update --global d365fo-er-cli --add-sourc
 | `d365fo-er template <file> [--out <folder>] [--placeholders on\|off] [--set <template file>]` | Write the template files (.docx, .xlsx) of a format configuration to disk, named after the configuration, to edit in Word or Excel. Existing files are not overwritten. `--placeholders on` fills bound Word controls with sample values; `--set` puts a template back in the format file. |
 | `d365fo-er validate <file> [--aot on\|off] [--max-issues <n>]` | Check one exported ER configuration before import: references to other configurations and their versions (in the index), model mapping bindings against the data model, format mapping bindings against the format, data source parents, the data source names that formulas use, and the AOT names (tables, classes, enums, EDTs) in data sources, through `d365fo`. Reports errors, warnings and notes. |
 | `d365fo-er scaffold model\|mapping\|format\|derive\|flatten --name <name> --provider <provider> ...` | Write a new configuration file (version 1, completed) to import into ER: a data model from a JSON spec, a model mapping (with data sources and bindings from a JSON spec, typed through d365fo-cli) or a format for a data model (an XML format gets one element for each model field, a Word format one content control for each field in a generated .docx template, bound to it), or a configuration derived from another one, with each component derived. `flatten` copies a model, a model mapping and its formats into new configurations that are not derived and keep only what the formats use; it can also remove fonts embedded in Word templates. See the skill for all options. |
+| `d365fo-er modify <file> --spec <changes.json> [--dry-run on\|off] ...` | Change an existing data model configuration: add or remove records, fields, enums and enum values, and set labels, from a JSON spec of changes. The result is checked as `validate` does and written as the next version (same GUIDs, version n+1, completed); the input file is not changed. With an index, it lists the mappings and formats that use what was removed. Mappings and formats come next. |
 | `d365fo-er formula compile <text> \| check <file>` | Compile a formula into the typed expression tree that ER stores next to its text, or list the formulas in a file whose text and tree do not agree. The compiler gives Microsoft's stored tree for 99.8% of the 4.2 million formulas in their configurations. |
 | `d365fo-er index add <folder>` | Add a folder of ER exports (searched recursively) to the configuration index. `index refresh` reads new and changed files again, `index status` lists the folders and counts, `index remove <folder>` drops a folder. |
 | `d365fo-er search [text] [--kind <kind>] [--country <code>] [--parent <id\|name>] [--limit <n>]` | Find configurations in the index by name, description, ID, kind, country or parent. |
@@ -253,6 +254,16 @@ repository, so you do not need to download anything to read it.
 9. Topic skills for agents, then an MCP adapter. **Done:** the `d365fo-er` skill is the
    entry point (setup, rules, commands) and routes to five topic skills: `er-reading`,
    `er-scaffolding`, `er-word-formats`, `er-formulas` and `er-flatten`.
+10. Change existing configurations: `modify` with a spec of changes, for a model, a
+    mapping or a format, written as the next version. Design:
+    [docs/design/modify.md](docs/design/modify.md). **Phase 1 done:** data models.
+    Next: mappings, then formats.
+11. More mapping data sources (user input parameters, joins, validations, import
+    mappings) and format elements for new Excel, text, JSON and PDF formats.
+12. Formula compiler: group the formulas that still compile differently from what ER
+    stores, and fix them by cause.
+13. Test output: fill a model with generated data or a data file, evaluate a format's
+    bindings, and write the output file (Word first), to check a layout without D365.
 
 ## Releases
 
