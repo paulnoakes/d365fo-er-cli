@@ -137,7 +137,7 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 
 `modify <file> --spec <changes.json>` changes an existing data model configuration and
 writes it as the **next version**: the same configuration and component GUIDs,
-configuration version n+1, model component version m+1, completed. The input file is
+configuration version n+1 (or `--version <n>`), model component version m+1, completed. The input file is
 not changed. Mappings and formats cannot be changed this way yet: they come in later
 versions of the CLI (docs/design/modify.md).
 
@@ -169,7 +169,7 @@ added:
 - Not possible in this version: changing a field's type (`MODIFY_TYPE_CHANGE`; remove the
   field and add it again, then fix its bindings), renaming, and derived models
   (`MODIFY_DERIVED`; change them in the ER designer, or flatten first).
-- The new file is `<name> <GUID>,<n+1>.xml` in `--out`, else the output folder
+- The new file is `<name> <GUID>,<version>.xml` in `--out`, else the output folder
   (`D365FO_ER_OUT` or `.d365fo-er.json`), else the input file's folder.
 - Use `--dry-run on` first: it applies and checks everything and writes nothing.
 - The result is checked as `validate` does. A new validation error stops it, and nothing
@@ -181,11 +181,20 @@ added:
   the configuration tree (the formats under the model). The match is by name, so check
   each one. Show the user the dependents: they need a change in the ER designer, or a new
   version from `modify` once mappings and formats are supported.
-- Import: the user imports the new file like any other version. Before the first import,
-  test it on a test system: if ER already has a draft of version n+1, the import may be
-  refused. Then tell the user, and do not change the version number by hand.
+- **The version number.** ER refuses to import a version that the system already has,
+  draft or completed ("Can not overwrite a version"), and a draft cannot be deleted. When
+  the user completes version n in ER, or imports a completed version n, ER makes draft
+  n+1 at once. So version n+1 is usually taken. Before you run `modify`, ask the user for
+  the highest version of the configuration in ER, drafts included, and give `--version`
+  one higher. Use the environment where the configuration is changed (the one that
+  owns it); other environments usually have fewer versions. A gap in the numbers does no
+  harm. `--version` must be higher than the file's version (`INVALID_VERSION`). Never
+  change the number by hand.
+- On import, ER may warn that an older configuration version holds a component of the
+  same version with other content. This is expected: the component number is m+1, and a
+  higher component number is refused while a draft exists. The import still works.
 - Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
   `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_ER_CONFIGURATION`,
   `MODIFY_NOT_SUPPORTED`, `MODIFY_DERIVED`, `MODIFY_NOT_NEWEST`, `MODIFY_NOT_FOUND`,
   `MODIFY_EXISTS`, `MODIFY_WRONG_KIND`, `MODIFY_TYPE_CHANGE`, `MODIFY_IN_USE`,
-  `MODIFY_EMPTY_ENUM`, `MODIFY_INVALID`, `AMBIGUOUS`, `NO_CHANGES`.
+  `MODIFY_EMPTY_ENUM`, `MODIFY_INVALID`, `INVALID_VERSION`, `AMBIGUOUS`, `NO_CHANGES`.

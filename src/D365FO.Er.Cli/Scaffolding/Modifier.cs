@@ -13,12 +13,15 @@ namespace D365FO.Er.Cli.Scaffolding;
 /// <param name="Language">The language of label texts given as one text.</param>
 /// <param name="Description">The description of the new version.</param>
 /// <param name="DryRun">Apply and check the changes, but write nothing.</param>
-public sealed record ModifyOptions(string? Out = null, string Language = "en-us", string? Description = null, bool DryRun = false);
+/// <param name="Version">The configuration version to write; null means the input version + 1. It must be higher
+/// than the input version. D365 makes draft n+1 when version n is completed, so the environment that owns the
+/// configuration needs a version higher than its highest version, drafts included.</param>
+public sealed record ModifyOptions(string? Out = null, string Language = "en-us", string? Description = null, bool DryRun = false, int? Version = null);
 
 /// <summary>
 /// Changes an existing configuration and writes the result as its next version: same
-/// configuration and component GUIDs, configuration number n+1, the changed component's
-/// number m+1, completed. The input file is never changed. See docs/design/modify.md.
+/// configuration and component GUIDs, configuration number n+1 (or the version asked for), the
+/// changed component's number m+1, completed. The input file is never changed. See docs/design/modify.md.
 /// </summary>
 public static partial class Scaffolder
 {
@@ -53,6 +56,13 @@ public static partial class Scaffolder
         }
 
         var number = Number(root);
+        if (o.Version is { } wanted && wanted <= number)
+        {
+            throw new ScaffoldException("INVALID_VERSION",
+                $"--version must be higher than the version of the file ({number}). Give a version higher than every version " +
+                "of this configuration in D365, drafts included.");
+        }
+
         if (index is not null)
         {
             var newer = index.ConfigurationVersions(solutionId).Where(v => v > number).ToList();
@@ -73,10 +83,13 @@ public static partial class Scaffolder
             throw new ScaffoldException("NO_CHANGES", "The spec changes nothing: everything it adds is already in the model.");
         }
 
-        // The next version: configuration n+1, model component m+1.
+        // The next version: configuration n+1 (or --version), model component m+1. Tested on D365: a
+        // component number equal to or above the number of a draft version is refused ("version is not
+        // completed"); m+1 imports, with a warning when an older configuration version holds that
+        // component number with other content.
         var now = Now();
         var description = o.Description ?? DefaultModifyDescription;
-        var next = number + 1;
+        var next = o.Version ?? number + 1;
         SetAttr(root, "Number", next.ToString(CultureInfo.InvariantCulture));
         SetAttr(root, "PublicVersionNumber", NextPublicVersion(Attr(root, "PublicVersionNumber"), next));
         SetAttr(root, "DateTime", now);
@@ -142,7 +155,9 @@ public static partial class Scaffolder
             warnings = edit.Warnings.Concat(newIssues.Select(i => $"{i.Code}: {i.Message}")).ToList(),
             modelUsers = users?.Users,
             dependents = users?.UsingNames,
-            nextSteps = "Run 'validate' on the new file and import it. Then change the mappings and formats in 'dependents': they use what was removed.",
+            nextSteps = "Run 'validate' on the new file and import it. The version must be higher than every version of this " +
+                "configuration in D365, drafts included: completing version n in D365 makes draft n+1. If it is not, run modify again " +
+                "with --version. Then change the mappings and formats in 'dependents': they use what was removed.",
         };
     }
 

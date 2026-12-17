@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using D365FO.Er.Cli.Configurations;
 using D365FO.Er.Cli.Index;
@@ -46,7 +47,7 @@ public static class CliApp
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
         ("scaffold", "d365fo-er scaffold model|mapping|format|derive|flatten --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--document-type <type>] [--placeholders on|off] [--embedded-fonts remove|keep] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
             "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one, or (flatten) new configurations for a model, a model mapping and its formats, with only what the formats use."),
-        ("modify", "d365fo-er modify <file> --spec <changes.json> [--language <id>] [--description <text>] [--dry-run on|off] [--out <file|folder>]",
+        ("modify", "d365fo-er modify <file> --spec <changes.json> [--language <id>] [--description <text>] [--version <n>] [--dry-run on|off] [--out <file|folder>]",
             "Change an existing data model configuration from a JSON spec of changes (add or remove records, fields, enums and values, set labels), check it as validate does, and write it as the next version. The input file is not changed."),
         ("formula", "d365fo-er formula compile <text> [--model <file|id|name>] [--root <record>] [--types <file.json>] [--target <type>] | check <file> [--max-issues <n>]",
             "Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check)."),
@@ -341,6 +342,17 @@ public static class CliApp
             return Envelope.Failure(command, "INVALID_ARGUMENT", "Use --dry-run on|off.");
         }
 
+        int? version = null;
+        if (args.Option("version") is { } versionText)
+        {
+            if (!int.TryParse(versionText, NumberStyles.None, CultureInfo.InvariantCulture, out var v) || v < 1)
+            {
+                return Envelope.Failure(command, "INVALID_ARGUMENT", "Use --version <n>, a whole number higher than the version of the file.");
+            }
+
+            version = v;
+        }
+
         // Without --out, write to the output folder (D365FO_ER_OUT or the workspace file),
         // else next to the input file.
         var output = args.Option("out");
@@ -363,7 +375,7 @@ public static class CliApp
         {
             var spec = ModelChangeSpec.Load(args.Option("spec")!);
             using var index = ConfigurationIndex.Open(context.Index, create: false);
-            var options = new ModifyOptions(output, args.Option("language") ?? "en-us", args.Option("description"), dryRun == "on");
+            var options = new ModifyOptions(output, args.Option("language") ?? "en-us", args.Option("description"), dryRun == "on", version);
             return Envelope.Success(command, Scaffolder.ModifyModel(args.Positional[0], spec, options, index));
         }
         catch (ScaffoldException ex)
