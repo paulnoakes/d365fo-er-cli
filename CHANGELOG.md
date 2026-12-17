@@ -9,6 +9,17 @@ release moves those lines under its version ([docs/RELEASING.md](docs/RELEASING.
 
 ## [Unreleased]
 
+### Added
+
+- `modify <file> --spec <changes.json>`: changes an existing data model configuration
+  and writes it as the next version (same GUIDs, version n+1, completed). It adds
+  records, fields, enums and enum values, sets labels (one language, several, or an
+  application label) and removes fields, records, enums and values. It checks the result
+  as `validate` does and writes nothing if that finds a new error. `--dry-run on` writes
+  nothing. With the index, it refuses a version that is not the newest and lists the
+  mappings and formats whose bindings use what was removed. Derived models, mappings and
+  formats are not supported yet (docs/design/modify.md).
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

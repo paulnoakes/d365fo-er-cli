@@ -46,6 +46,8 @@ public static class CliApp
             "Check one exported ER configuration: references to other configurations and their versions (in the index), bindings against the data model and the format, the data source names in formulas, and AOT names in data sources (through d365fo)."),
         ("scaffold", "d365fo-er scaffold model|mapping|format|derive|flatten --name <name> --provider <provider> [--spec <json>] [--model <file|id|name>] [--from <file|id|name>] [--root <record>] [--type xml|text|json|word] [--footer <field>] [--document-type <type>] [--placeholders on|off] [--embedded-fonts remove|keep] [--aot on|off] [--status completed|draft] [--out <file|folder>]",
             "Write a new configuration file to import into ER: a data model (from a JSON spec), a model mapping or a format for a data model (an XML format gets one element per model field, bound to it), or a configuration derived from another one, or (flatten) new configurations for a model, a model mapping and its formats, with only what the formats use."),
+        ("modify", "d365fo-er modify <file> --spec <changes.json> [--language <id>] [--description <text>] [--dry-run on|off] [--out <file|folder>]",
+            "Change an existing data model configuration from a JSON spec of changes (add or remove records, fields, enums and values, set labels), check it as validate does, and write it as the next version. The input file is not changed."),
         ("formula", "d365fo-er formula compile <text> [--model <file|id|name>] [--root <record>] [--types <file.json>] [--target <type>] | check <file> [--max-issues <n>]",
             "Compile a formula into the expression tree that ER stores next to its text (compile), or find the formulas in a configuration whose text and stored tree do not agree (check)."),
         ("index", "d365fo-er index add <folder> | refresh | status | remove <folder>",
@@ -83,6 +85,7 @@ public static class CliApp
             "decompile" => Decompile(rest, context),
             "validate" => Validate(rest, context),
             "scaffold" => Scaffold(rest, context),
+            "modify" => Modify(rest, context),
             "formula" => Formula(rest, context),
             "index" => IndexCommand(rest, context),
             "search" => Search(rest, context),
@@ -318,6 +321,52 @@ public static class CliApp
             return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
         }
         catch (IndexQueryException ex)
+        {
+            return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
+        }
+    }
+
+    private static Envelope Modify(Arguments args, CliContext context)
+    {
+        const string command = "modify";
+        if (args.Positional.Count < 1 || string.IsNullOrWhiteSpace(args.Positional[0]) || args.Option("spec") is null)
+        {
+            return Envelope.Failure(command, "MISSING_ARGUMENT",
+                "Give the configuration file and the spec of changes: d365fo-er modify <file> --spec <changes.json>");
+        }
+
+        var dryRun = (args.Option("dry-run") ?? "off").ToLowerInvariant();
+        if (dryRun is not ("on" or "off"))
+        {
+            return Envelope.Failure(command, "INVALID_ARGUMENT", "Use --dry-run on|off.");
+        }
+
+        // Without --out, write to the output folder (D365FO_ER_OUT or the workspace file),
+        // else next to the input file.
+        var output = args.Option("out");
+        if (output is null)
+        {
+            try
+            {
+                if (context.Output().Folder is { } folder)
+                {
+                    output = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+                }
+            }
+            catch (WorkspaceException ex)
+            {
+                return Envelope.Failure(command, "INVALID_WORKSPACE", ex.Message);
+            }
+        }
+
+        try
+        {
+            var spec = ModelChangeSpec.Load(args.Option("spec")!);
+            using var index = ConfigurationIndex.Open(context.Index, create: false);
+            var options = new ModifyOptions(output, args.Option("language") ?? "en-us", args.Option("description"), dryRun == "on");
+            return Envelope.Success(command, Scaffolder.ModifyModel(args.Positional[0], spec, options, index));
+        }
+        catch (ScaffoldException ex)
         {
             return new Envelope(false, command, ex.Details, new EnvelopeError(ex.Code, ex.Message));
         }

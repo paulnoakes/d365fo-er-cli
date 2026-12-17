@@ -1,7 +1,7 @@
 ---
 name: er-scaffolding
-description: "Create new ER configurations with d365fo-er scaffold: data models and model mappings from JSON specs, XML, text and JSON formats, and derived configurations. Covers the provider, the output folder, model and mapping specs, data sources, bindings and the import steps. Use when the user wants a new ER data model, model mapping or format, or a configuration derived from another one."
-applies_when: "User intent mentions creating, generating or scaffolding an ER data model, model mapping, format, data source, binding, mapping spec or model spec, deriving an ER configuration, the ER configuration provider, or importing a new configuration into ER."
+description: "Create new ER configurations with d365fo-er scaffold (data models and model mappings from JSON specs, XML, text and JSON formats, derived configurations) and change existing data models with d365fo-er modify. Covers the provider, the output folder, model and mapping specs, change specs, data sources, bindings and the import steps. Use when the user wants a new ER data model, model mapping or format, a configuration derived from another one, or to add, remove or relabel fields, records or enum values in an existing data model."
+applies_when: "User intent mentions creating, generating or scaffolding an ER data model, model mapping, format, data source, binding, mapping spec or model spec, deriving an ER configuration, changing or modifying an existing ER data model (adding or removing fields, records, enums or labels), the ER configuration provider, or importing a new configuration or version into ER."
 ---
 
 # Creating ER configurations with `scaffold`
@@ -122,7 +122,8 @@ the folder and where it comes from in its `output` check; a broken workspace fil
   name; model mappings keep theirs. The parent's delta is not copied.
 - For **`flatten`**, load **er-flatten**.
 - Run `validate` on the new file, then tell the user to import it. Do not edit the new
-  file: further changes are made in the ER designer.
+  file by hand. To change a data model later, use `modify` ("Changing a data model",
+  below); other changes are made in the ER designer for now.
 - A new file is a `completed` version by default. Keep it so: ER does not import a
   `draft` version ("It is not possible to import configuration in state Draft"), and none of Microsoft's
   2,698 files is a draft (they are `completed` or `shared`). Do not use
@@ -131,3 +132,60 @@ the folder and where it comes from in its `output` check; a broken workspace fil
 - Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
   `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_A_DATA_MODEL`, `NOT_ER_CONFIGURATION`,
   `NOT_SUPPORTED`, `ROOT_REQUIRED`, `ROOT_NOT_FOUND`, `NOT_FOUND`, `AMBIGUOUS`, `MAPPING_ERRORS`.
+
+## Changing a data model (`modify`)
+
+`modify <file> --spec <changes.json>` changes an existing data model configuration and
+writes it as the **next version**: the same configuration and component GUIDs,
+configuration version n+1, model component version m+1, completed. The input file is
+not changed. Mappings and formats cannot be changed this way yet: they come in later
+versions of the CLI (docs/design/modify.md).
+
+The change spec uses the model spec's shapes. What exists is left alone; what is new is
+added:
+
+```json
+{ "records": [
+    { "name": "Invoice", "fields": [
+      { "name": "DeliveryTerms", "type": "string", "label": { "en-us": "Delivery terms", "sv": "Leveransvillkor" } },
+      { "name": "Charges", "type": "list", "of": "Charge" } ] },
+    { "name": "Charge", "fields": [ { "name": "Value", "type": "real", "label": "@SYS1234" } ] } ],
+  "enums": [ { "name": "Status", "values": [ "Cancelled" ] } ],
+  "labels": { "Invoice/Amount": "Total amount" },
+  "remove": { "fields": [ "Invoice/OldField" ], "records": [ "OldRecord" ],
+              "enumValues": [ "Status/Old" ], "enums": [ "OldEnum" ] } }
+```
+
+- Records and enums are found by ID (as `decompile` shows it), or by name when only one
+  has it. A record that does not exist is added; `"root": true` marks it as a root.
+- A label is a text in `--language` (default `en-us`), an object of language → text, or
+  an application label (`@SYS123`), which stays a reference. Give every language that
+  the configuration's labels have: `warnings` names the missing ones.
+- New fields go in name order when the record's fields are in name order. A new enum
+  value goes last, because ER numbers values by position.
+- `remove` takes paths `<record or enum>/<field or value>`. A record that a removed field
+  hosted (made for that field in the designer) goes with it. A record or enum that a
+  field still uses cannot be removed (`MODIFY_IN_USE`).
+- Not possible in this version: changing a field's type (`MODIFY_TYPE_CHANGE`; remove the
+  field and add it again, then fix its bindings), renaming, and derived models
+  (`MODIFY_DERIVED`; change them in the ER designer, or flatten first).
+- The new file is `<name> <GUID>,<n+1>.xml` in `--out`, else the output folder
+  (`D365FO_ER_OUT` or `.d365fo-er.json`), else the input file's folder.
+- Use `--dry-run on` first: it applies and checks everything and writes nothing.
+- The result is checked as `validate` does. A new validation error stops it, and nothing
+  is written (`MODIFY_INVALID`, with the issues).
+- With an index, `modify` refuses a file that is not the newest indexed version
+  (`MODIFY_NOT_NEWEST`, with the newest file), and lists in `dependents` the mappings and
+  formats whose bindings use a removed field or record, with the binding and formula.
+  `modelUsers` is the number of components that use the model. Formats are found through
+  the configuration tree (the formats under the model). The match is by name, so check
+  each one. Show the user the dependents: they need a change in the ER designer, or a new
+  version from `modify` once mappings and formats are supported.
+- Import: the user imports the new file like any other version. Before the first import,
+  test it on a test system: if ER already has a draft of version n+1, the import may be
+  refused. Then tell the user, and do not change the version number by hand.
+- Error codes: `MISSING_ARGUMENT`, `INVALID_ARGUMENT`, `INVALID_SPEC`, `FILE_NOT_FOUND`,
+  `FILE_EXISTS`, `FOLDER_NOT_FOUND`, `INVALID_WORKSPACE`, `NOT_ER_CONFIGURATION`,
+  `MODIFY_NOT_SUPPORTED`, `MODIFY_DERIVED`, `MODIFY_NOT_NEWEST`, `MODIFY_NOT_FOUND`,
+  `MODIFY_EXISTS`, `MODIFY_WRONG_KIND`, `MODIFY_TYPE_CHANGE`, `MODIFY_IN_USE`,
+  `MODIFY_EMPTY_ENUM`, `MODIFY_INVALID`, `AMBIGUOUS`, `NO_CHANGES`.
