@@ -25,7 +25,10 @@ permanent. If no publish succeeds in that time, restart the period on nuget.org.
 
 ## Make a release
 
-1. Set the new version in two places, in a pull request:
+1. In a pull request, set the new version and its changelog:
+   - In [`CHANGELOG.md`](../CHANGELOG.md), put a heading `## [x.y.z] - <date>` under
+     `## [Unreleased]`, so that the Unreleased lines belong to the release, and add the
+     compare link at the end of the file. `Unreleased` stays, empty.
    - `<Version>` in [`Directory.Build.props`](../Directory.Build.props)
    - `"version"` in [`plugin/.claude-plugin/plugin.json`](../plugin/.claude-plugin/plugin.json)
 2. After the pull request is merged, tag the merge commit on `main` and push the tag:
@@ -41,7 +44,9 @@ permanent. If no publish succeeds in that time, restart the period on nuget.org.
    - runs the tests on Windows and Linux;
    - stops if the tag, `<Version>` and the plugin version are not the same;
    - packs the tool and pushes it to nuget.org;
-   - makes a GitHub release with notes from the merged pull requests, and the package.
+   - stops if `CHANGELOG.md` has no section for the version;
+   - makes a GitHub release with that section as its notes, the list of merged pull
+     requests, and the package.
 
 nuget.org checks a new package before it shows it, which can take some minutes. Then:
 

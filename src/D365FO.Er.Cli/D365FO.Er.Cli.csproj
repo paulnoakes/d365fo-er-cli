@@ -14,7 +14,7 @@
     <PackageId>d365fo-er-cli</PackageId>
     <Description>Command-line toolkit for Electronic Reporting (ER) configurations in Dynamics 365 Finance &amp; Supply Chain Management. Every command returns a JSON envelope for AI agents.</Description>
     <PackageTags>d365fo;dynamics-365;finance-and-operations;electronic-reporting;er;cli;ai-agents</PackageTags>
-    <PackageReleaseNotes>https://github.com/paulnoakes/d365fo-er-cli/releases</PackageReleaseNotes>
+    <PackageReleaseNotes>https://github.com/paulnoakes/d365fo-er-cli/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 

@@ -266,6 +266,10 @@ Ideas, issues and sample (non-confidential) ER exports are welcome. Please don't
 configurations that contain customer data or licensed Microsoft content you aren't
 allowed to share.
 
+Each pull request that changes what users see adds a line under **Unreleased** in
+[CHANGELOG.md](CHANGELOG.md): a new command or option (Added), a change in behaviour
+(Changed), or a fix (Fixed).
+
 ## License
 
 [MIT](LICENSE)

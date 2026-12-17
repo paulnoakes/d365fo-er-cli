@@ -84,6 +84,19 @@ public partial class SkillTests
     }
 
     [Fact]
+    public void Changelog_has_unreleased_and_the_current_version()
+    {
+        var text = File.ReadAllText(Path.Combine(RepoRoot, "CHANGELOG.md")).ReplaceLineEndings("\n");
+        var version = typeof(CliApp).Assembly.GetName().Version!;
+        var current = $"{version.Major}.{version.Minor}.{version.Build}";
+        Assert.Contains("\n## [Unreleased]\n", text);
+        Assert.Contains($"\n## [{current}] - ", text);
+        Assert.True(text.IndexOf("## [Unreleased]", StringComparison.Ordinal) < text.IndexOf($"## [{current}]", StringComparison.Ordinal),
+            "Unreleased must be above the newest version.");
+        Assert.Contains($"\n[{current}]: https://github.com/paulnoakes/d365fo-er-cli/", text);
+    }
+
+    [Fact]
     public void Plugin_manifest_version_matches_cli_version()
     {
         var manifest = JsonDocument.Parse(
